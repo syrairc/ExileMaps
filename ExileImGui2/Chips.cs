@@ -38,7 +38,7 @@ public static class Chips
         bool changed = false;
         ImGui.PushID(id);
         var style = ImGui.GetStyle();
-        float wrapX = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
+        float wrapX = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
 
         int toRemove = -1;
         for (int i = 0; i < items.Count; i++)

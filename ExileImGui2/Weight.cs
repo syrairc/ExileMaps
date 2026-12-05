@@ -636,8 +636,7 @@ public static class Weight
             // needs uniform row heights, which a weight row has as long as an extra cell stays one line
             if (o.MaxHeight > 0f)
             {
-                ImGuiListClipperPtr clipper;
-                unsafe { clipper = new ImGuiListClipperPtr(ImGuiNative.ImGuiListClipper_ImGuiListClipper()); }
+                var clipper = ImGui.ImGuiListClipper();
                 clipper.Begin(visible.Count);
                 while (clipper.Step())
                     for (int k = clipper.DisplayStart; k < clipper.DisplayEnd; k++)

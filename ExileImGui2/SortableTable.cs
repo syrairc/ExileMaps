@@ -116,8 +116,7 @@ public static class SortableTable
         // the clipper would hide everything past the first screenful
         if (maxHeight > 0f)
         {
-            ImGuiListClipperPtr clipper;
-            unsafe { clipper = new ImGuiListClipperPtr(ImGuiNative.ImGuiListClipper_ImGuiListClipper()); }
+            var clipper = ImGui.ImGuiListClipper();
             clipper.Begin(visible.Count);
             while (clipper.Step())
                 for (int k = clipper.DisplayStart; k < clipper.DisplayEnd; k++)

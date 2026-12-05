@@ -271,7 +271,7 @@ public partial class ExileMapsCore
                     ImGui.SetCursorPosX(ImGui.GetCursorPosX() + (ImGui.GetContentRegionAvail().X - 30.0f) / 2.0f);
                     Color _color = waypoint.Color;
                     Vector4 _vector = new Vector4(_color.R / 255.0f, _color.G / 255.0f, _color.B / 255.0f, _color.A / 255.0f);
-                    if(ImGui.ColorEdit4($"##{id}_nodecolor", ref _vector, ImGuiColorEditFlags.AlphaBar | ImGuiColorEditFlags.AlphaPreview | ImGuiColorEditFlags.NoInputs))
+                    if(ImGui.ColorEdit4($"##{id}_nodecolor", ref _vector, ImGuiColorEditFlags.AlphaBar | ImGuiColorEditFlags.AlphaPreviewHalf | ImGuiColorEditFlags.NoInputs))
                         waypoint.Color = Color.FromArgb((int)(_vector.W * 255), (int)(_vector.X * 255), (int)(_vector.Y * 255), (int)(_vector.Z * 255));
 
                     ImGui.TableNextColumn();
@@ -1505,7 +1505,7 @@ public partial class ExileMapsCore
         if (markerMode == ExpeditionMarkers.Off && !ritualMarkers) return;
 
         var screen = GameController.Window.GetWindowRectangleTimeCache.Size;
-        var mouse = ImGuiNET.ImGui.GetMousePos();
+        var mouse = ImGui.GetMousePos();
 
         var steps = markerMode == ExpeditionMarkers.Nearest ? ComputeStepCounts() : null;
 
@@ -2796,7 +2796,7 @@ public partial class ExileMapsCore
 
             var tint = ButtonKindColor(RitualKind);
             var sub = System.Drawing.Color.FromArgb(180, 180, 180, 180);
-            var mouse = ImGuiNET.ImGui.GetMousePos();
+            var mouse = ImGui.GetMousePos();
             var screen = GameController.Window.GetWindowRectangleTimeCache.Size;
 
             Vector2i? hovered = null;
@@ -2967,7 +2967,7 @@ public partial class ExileMapsCore
             var buttons = AtlasPanel?.Buttons;
             ScanAtlasButtonDebug(buttons);
             if (buttons == null) return;
-            var mouse = ImGuiNET.ImGui.GetMousePos();
+            var mouse = ImGui.GetMousePos();
             foreach (var b in buttons)
             {
                 if (b == null || !b.IsVisible) continue;

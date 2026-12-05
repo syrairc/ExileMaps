@@ -191,7 +191,7 @@ public sealed class TextStyle
     // the sample text itself, styled and centred within [min, max], clipped so an oversized scale
     // doesn't spill out of its box. no chrome behind it on purpose - a neutral frame here would read
     // as background whether or not BgEnabled is on.
-    static void DrawText(ImDrawListPtr dl, TextStyle style, string sampleText, Vector2 min, Vector2 max)
+    static unsafe void DrawText(ImDrawListPtr dl, TextStyle style, string sampleText, Vector2 min, Vector2 max)
     {
         string text = string.IsNullOrEmpty(sampleText) ? "Sample Text" : sampleText;
         var font = ImGui.GetFont();
@@ -205,7 +205,7 @@ public sealed class TextStyle
             dl.AddRectFilled(pos - pad, pos + ts + pad, EColor.U32(style.BgColor), style.BorderRounding);
         if (style.BorderEnabled)
             dl.AddRect(pos - pad, pos + ts + pad, EColor.U32(style.BorderColor), style.BorderRounding,
-                ImDrawFlags.None, style.BorderThickness);
+                style.BorderThickness, ImDrawFlags.None);
         if (style.StrokeEnabled)
         {
             uint stroke = EColor.U32(style.StrokeColor);

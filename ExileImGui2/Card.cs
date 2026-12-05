@@ -96,7 +96,7 @@ public static class Card
     }
 
     static ImGuiChildFlags LookFlags(CardLook look) =>
-        (look == CardLook.Subtle ? ImGuiChildFlags.None : ImGuiChildFlags.Border)
+        (look == CardLook.Subtle ? ImGuiChildFlags.None : ImGuiChildFlags.Borders)
         // AutoResizeY -> height hugs the content; x=0 still fills the available width. AlwaysAutoResize keeps
         // measuring while the card is scrolled out of view, otherwise imgui culls the body and it folds flat.
         | ImGuiChildFlags.AutoResizeY | ImGuiChildFlags.AlwaysAutoResize;
@@ -278,7 +278,7 @@ public static class Card
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         // AlwaysAutoResize: same story as Card.Draw, a culled child measures as empty and the box folds flat.
         ImGui.BeginChild("##card", Vector2.Zero,
-            ImGuiChildFlags.Border | ImGuiChildFlags.AutoResizeY | ImGuiChildFlags.AlwaysAutoResize);
+            ImGuiChildFlags.Borders | ImGuiChildFlags.AutoResizeY | ImGuiChildFlags.AlwaysAutoResize);
 
         // Framed makes the header a filled bar; SpanFullWidth widens the hit area to the whole card;
         // AllowOverlap keeps the trailing widgets clickable instead of the header swallowing the click;
@@ -337,7 +337,7 @@ public static class Card
         ImGui.TextUnformatted(title);
         if (closeable)
         {
-            ImGui.SameLine(ImGui.GetContentRegionMax().X - ImGui.GetFrameHeight());
+            ImGui.SameLine((ImGui.GetContentRegionAvail() + ImGui.GetCursorScreenPos() - ImGui.GetWindowPos()).X - ImGui.GetFrameHeight());
             if (ImGui.SmallButton("x")) closed = true;
         }
         ImGui.Separator();

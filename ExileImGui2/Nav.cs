@@ -88,7 +88,7 @@ public static class Nav
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(2f, 2f));
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
         ImGui.BeginChild("##rail", new Vector2(state.ShowLabels ? expandedWidth : collapsedWidth, 0),
-            ImGuiChildFlags.Border, ImGuiWindowFlags.NoScrollbar);
+            ImGuiChildFlags.Borders, ImGuiWindowFlags.NoScrollbar);
 
         for (int i = 0; i < items.Length; i++)
         {
@@ -111,7 +111,7 @@ public static class Nav
         ImGui.PopStyleVar(2);
 
         ImGui.SameLine();
-        ImGui.BeginChild("##body", Vector2.Zero, ImGuiChildFlags.Border);
+        ImGui.BeginChild("##body", Vector2.Zero, ImGuiChildFlags.Borders);
         bool changed = items[active].Body?.Invoke() ?? false;
         ImGui.EndChild();
 
@@ -163,7 +163,7 @@ public static class Nav
         var iconMax = iconMin + new Vector2(side, side);
 
         IntPtr tex = selected && it.IconActive != IntPtr.Zero ? it.IconActive : it.Icon;
-        if (tex != IntPtr.Zero) dl.AddImage(tex, iconMin, iconMax);
+        if (tex != IntPtr.Zero) dl.AddImage(new ImTextureRef { TexID = tex }, iconMin, iconMax);
         else Initials(dl, it.Label, iconMin, iconMax);
 
         string label = it.Label ?? "";

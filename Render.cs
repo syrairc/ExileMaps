@@ -183,7 +183,7 @@ public partial class ExileMapsCore
             return;
         }
 
-        var dl = ImGuiNET.ImGui.GetBackgroundDrawList();
+        var dl = ImGui.GetBackgroundDrawList();
         int chunks = flat ? 1 : 3;
         int runStart = -1;
         int chunk = 0;
@@ -195,7 +195,7 @@ public partial class ExileMapsCore
             Vector2 p0 = pts[s], pe = pts[e];
             ClipLineToScreen(p0, pts[s + 1], out pts[s], out _);
             ClipLineToScreen(pts[e - 1], pe, out _, out pts[e]);
-            dl.AddPolyline(ref pts[s], e - s + 1, ExileImGui2.EColor.U32(col), ImGuiNET.ImDrawFlags.None, width);
+            dl.AddPolyline(ref pts[s], e - s + 1, ExileImGui2.EColor.U32(col), width, ImDrawFlags.None);
             pts[s] = p0; pts[e] = pe;
         }
 
@@ -931,7 +931,7 @@ public partial class ExileMapsCore
             return;
 
         try {
-            Vector2 cursor = ImGuiNET.ImGui.GetMousePos();
+            Vector2 cursor = ImGui.GetMousePos();
             string title = null;
             for (int i = contentIconRects.Count - 1; i >= 0; i--) {
                 var r = contentIconRects[i].rect;

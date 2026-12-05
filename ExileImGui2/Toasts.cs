@@ -124,7 +124,7 @@ public sealed class ToastHost
     /// </summary>
     /// <param name="anchorX">Horizontal centre of the stack.</param>
     /// <param name="topY">The fixed anchor edge. <see cref="ToastStyle.Grow"/> decides which way it stacks from here.</param>
-    public void Draw(float anchorX, float topY, ToastStyle st)
+    public unsafe void Draw(float anchorX, float topY, ToastStyle st)
     {
         var now = DateTime.Now;
         _toasts.RemoveAll(x => (now - x.ShownAt).TotalSeconds >= x.Duration);
@@ -180,7 +180,7 @@ public sealed class ToastHost
                 EColor.U32(EColor.Fade(Accent(t.Level), alpha)));
             if (st.BorderThickness > 0)
                 dl.AddRect(min, max, EColor.U32(EColor.Fade(st.Border, alpha * st.Border.A / 255f)),
-                    0f, ImDrawFlags.None, st.BorderThickness);
+                    0f, st.BorderThickness, ImDrawFlags.None);
 
             uint textCol = EColor.U32(EColor.Fade(st.TextColor, alpha * st.TextColor.A / 255f));
             var p = new Vector2(min.X + st.AccentWidth + pad, min.Y + pad);
@@ -232,7 +232,7 @@ public static class MessageBar
         string action = null, float width = 0f) =>
         Core(id, level, text, ref open, true, action, width);
 
-    static bool Core(string id, ToastLevel level, string text, ref bool open, bool dismissable,
+    static unsafe bool Core(string id, ToastLevel level, string text, ref bool open, bool dismissable,
         string action, float width)
     {
         if (!open) return false;
