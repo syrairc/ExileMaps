@@ -263,6 +263,8 @@ public partial class ExileMapsCore
                 Tog("Show Atlas Modifiers", () => g.ShowAtlasModifiers, v => g.ShowAtlasModifiers = v,
                     "Draw a map's modifier lines. Per-mod in Tuning."),
             };
+            labelTogs.Add(Tog("Show Hideout Rewards", () => g.ShowHideoutRewards, v => g.ShowHideoutRewards = v,
+                "Draw the player hideout reward a map grants, below its modifier lines."));
             if (g.ShowAtlasModifiers)
             {
                 labelTogs.Add(Tog("Colour Modifiers By Weight", () => g.ColorAtlasModsByWeight, v => g.ColorAtlasModsByWeight = v,
@@ -277,6 +279,16 @@ public partial class ExileMapsCore
             {
                 d |= Controls.SliderFloat("Modifier Text Scale", () => g.AtlasModifierScale, v => g.AtlasModifierScale = v, 0.4f, 1.5f);
                 Controls.Tip("Size of the modifier lines relative to labels.");
+            }
+
+            if (g.ShowHideoutRewards)
+            {
+                d |= Controls.SliderFloat("Hideout Reward Scale", () => g.HideoutRewardScale, v => g.HideoutRewardScale = v, 0.4f, 1.5f);
+                Controls.Tip("Size of the hideout reward line relative to labels.");
+
+                d |= Controls.ColorGrid("hideout_reward_color", new[] {
+                    Col("Hideout Reward", () => g.HideoutRewardColor.Value, v => g.HideoutRewardColor.Value = v),
+                });
             }
 
             var lb = Settings.Labels.Base;

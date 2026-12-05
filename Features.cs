@@ -338,6 +338,14 @@ public partial class ExileMapsCore
                         ImGui.PopStyleColor();
                         first = false;
                     }
+                    if (!string.IsNullOrEmpty(n.HideoutReward)) {
+                        if (!first) { ImGui.SameLine(0, 0); ImGui.TextUnformatted(", "); ImGui.SameLine(0, 0); }
+                        Color rc = Settings.Graphics.HideoutRewardColor;
+                        ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(rc.R / 255f, rc.G / 255f, rc.B / 255f, 1f));
+                        ImGui.TextUnformatted(n.HideoutReward);
+                        ImGui.PopStyleColor();
+                        first = false;
+                    }
                     if (first) ImGui.TextUnformatted("");
                 },
             },
@@ -429,6 +437,7 @@ public partial class ExileMapsCore
             Tag("mod", d);
         foreach (var m in n.AtlasMods)
             Tag("mod", m.Text);
+        Tag("reward", n.HideoutReward);
         return sb.ToString();
     }
 

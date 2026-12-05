@@ -145,7 +145,8 @@ public partial class ExileMapsCore
             Id = mapId,
             MapNode = node,
             ArtWidth = el.Width,
-            MapType = ResolveMapType(shortID, mapId)
+            MapType = ResolveMapType(shortID, mapId),
+            HideoutReward = ReadHideoutReward(el)
         };
 
         newNode.ResolveSpecial();
@@ -201,6 +202,7 @@ public partial class ExileMapsCore
         cachedNode.ParentAddress = node.Address;
         cachedNode.MapNode = node;
         cachedNode.ArtWidth = el.Width;
+        cachedNode.HideoutReward = ReadHideoutReward(el);
 
         CacheWorldPos(node, cachedNode);
 
@@ -658,6 +660,14 @@ public partial class ExileMapsCore
 
     private static string HashProbeValue(string text) =>
         text == null ? null : AtlasModProbePattern.Replace(text, "#");
+
+    private static string ReadHideoutReward(AtlasPanelNode el)
+    {
+        var reward = el.HideoutReward;
+        if (reward == null)
+            return null;
+        return !string.IsNullOrWhiteSpace(reward.Reward) ? reward.Reward : PrettifyStatKey(reward.Id);
+    }
 
     private static string PrettifyStatKey(string key)
     {

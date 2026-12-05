@@ -50,6 +50,7 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
 
     private readonly List<(RectangleF rect, string title)> contentIconRects = [];
     private readonly Dictionary<Vector2i, float> contentRowTopByCoord = [];
+    private readonly Dictionary<Vector2i, float> atlasModBottomByCoord = [];
     private readonly Dictionary<Vector2i, RectangleF> biomeIconRectByCoord = [];
     private readonly Dictionary<string, string> contentIconFileCache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> biomeIconFileCache = new(StringComparer.OrdinalIgnoreCase);
@@ -381,6 +382,7 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
         t0 = Stopwatch.GetTimestamp();
         contentIconRects.Clear();
         contentRowTopByCoord.Clear();
+        atlasModBottomByCoord.Clear();
         biomeIconRectByCoord.Clear();
         foreach (var (node, rect) in nodePositions) {
             DrawBiomeIcon(node, rect);
@@ -404,6 +406,8 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
         t0 = Stopwatch.GetTimestamp();
         foreach (var (node, rect) in nodePositions)
             DrawAtlasModLines(node, rect);
+        foreach (var (node, rect) in nodePositions)
+            DrawHideoutReward(node, rect);
         foreach (var (node, rect) in nodePositions)
             DrawNodeLabels(node, rect);
         foreach (var node in specialNodes) {
@@ -935,7 +939,7 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
             ImGui.SetNextItemWidth(-1f);
             ImGui.InputTextWithHint("##q", "Search maps...", ref searchBoxText, 128);
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Filters: map: content: biome: mod:");
+                ImGui.SetTooltip("Filters: map: content: biome: mod: reward:");
 
             var actual = ImGui.GetWindowPos();
             Settings.Search.BoxPos = actual;

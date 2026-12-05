@@ -620,6 +620,12 @@ public class GraphicSettings
 
     public bool ShowAtlasModifiers = true;
 
+    public bool ShowHideoutRewards = true;
+
+    public float HideoutRewardScale = 0.85f;
+
+    public ColorNode HideoutRewardColor { get; set; } = new ColorNode(Color.FromArgb(255, 230, 190, 90));
+
     public float AtlasModifierScale = 0.85f;
 
     public bool ColorAtlasModsByWeight = true;

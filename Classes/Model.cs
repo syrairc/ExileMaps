@@ -108,6 +108,8 @@ public class Node
     [JsonIgnore]
     public int ModifierChildCount { get; set; } = -1;
     [JsonIgnore]
+    public string HideoutReward;
+    [JsonIgnore]
     public MapInfo MapType { get; set; }
     [JsonIgnore]
     public float Weight { get; set; }
@@ -240,6 +242,8 @@ public class Node
         sb.AppendLine($"ParentAddress: {ParentAddress:X}");
         sb.AppendLine($"Weight: {Weight}");
         sb.AppendLine($"Coordinates: {Coordinates}");
+        if (!string.IsNullOrEmpty(HideoutReward))
+            sb.AppendLine($"HideoutReward: {HideoutReward}");
 
         return sb.ToString();
     }

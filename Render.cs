@@ -782,9 +782,41 @@ public partial class ExileMapsCore
                         AtlasModColor(tune.Weight), AtlasModBg, true, 10, 4);
                     y += lineHeight / 2f;
                 }
+                atlasModBottomByCoord[cachedNode.Coordinates] = y;
             }
         } catch (Exception e) {
             DebugSwallow("DrawAtlasModLines", e);
+        }
+    }
+
+    private void DrawHideoutReward(Node cachedNode, RectangleF nodeCurrentPosition)
+    {
+        try {
+            if (!Settings.Graphics.ShowHideoutRewards || string.IsNullOrEmpty(cachedNode.HideoutReward))
+                return;
+            if (cachedNode.IsDone && !cachedNode.IsAttempted)
+                return;
+
+            float zoom = NodeZoom(cachedNode, nodeCurrentPosition);
+            float scale = Settings.Graphics.HideoutRewardScale * zoom;
+            if (scale <= 0.01f)
+                return;
+
+            float y = atlasModBottomByCoord.TryGetValue(cachedNode.Coordinates, out var modBottom)
+                ? modBottom
+                : contentRowTopByCoord.TryGetValue(cachedNode.Coordinates, out var rowTop)
+                    ? rowTop + Settings.Graphics.IconSize * zoom
+                    : nodeCurrentPosition.Center.Y + Settings.Graphics.MapNameOffsetY + ContentRowOffsetY * zoom;
+
+            using (Graphics.SetTextScale(scale)) {
+                float lineHeight = MeasureCached(cachedNode.HideoutReward, scale).Y + 4f;
+                y += lineHeight / 2f + AtlasModLineGap;
+                DrawCenteredTextWithBackground(cachedNode.HideoutReward,
+                    new Vector2(nodeCurrentPosition.Center.X + MapNameOffsetX, y),
+                    Settings.Graphics.HideoutRewardColor, AtlasModBg, true, 10, 4);
+            }
+        } catch (Exception e) {
+            DebugSwallow("DrawHideoutReward", e);
         }
     }
 
