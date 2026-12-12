@@ -335,7 +335,7 @@ public partial class ExileMapsCore
             };
             if (g.ShowSpecialMapIndicator)
                 specTogs.Add(Tog("Hide Completed Special Maps", () => g.HideCompletedSpecialMaps, v => g.HideCompletedSpecialMaps = v,
-                    "Drop a completed repeatable special's marker/name. Hubs stay."));
+                    "Drop the marker/name of completed Gateways, Precursor Towers and the Matriarch/Patriarch Halls."));
             specTogs.Add(Tog("Show Atlas Quest Marker", () => g.ShowAtlasQuestIndicator, v => g.ShowAtlasQuestIndicator = v,
                 "Golden exclamation above maps with atlas quest content."));
             d |= Controls.ToggleGrid("spec_togs", specTogs.ToArray(), 0);

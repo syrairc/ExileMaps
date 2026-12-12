@@ -351,6 +351,9 @@ public partial class ExileMapsCore
         "Precursor Tower",
         "The Matriarch Halls",
         "The Patriarch Halls",
+        "Western Gateway",
+        "Ancient Gateway",
+        "Eastern Gateway",
     };
 
     private static bool SpecialFadesWhenCompleted(Node node)
