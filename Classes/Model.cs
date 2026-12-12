@@ -149,6 +149,11 @@ public class Node
         "Precursor Tower",
     };
 
+    private static readonly HashSet<string> OddSizeNormalNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Recruitment Outpost",
+    };
+
     [JsonIgnore]
     public bool IsSpecial { get; private set; }
 
@@ -157,7 +162,7 @@ public class Node
         var settings = Main?.Settings;
         bool forced = settings != null && settings.ReadMap(MapType?.ShortestId).Special;
         IsSpecial = forced
-            || (ArtWidth > 0f && !IsNormalArtWidth(ArtWidth))
+            || (ArtWidth > 0f && !IsNormalArtWidth(ArtWidth) && !OddSizeNormalNames.Contains(Name ?? ""))
             || (!string.IsNullOrEmpty(Name) && SameSizeSpecialNames.Contains(Name));
     }
 
@@ -463,6 +468,7 @@ public class LabelStyleSettings
             IconSize = 72f,
         };
         foreach (var kv in DefaultContentStyles()) s.Content[kv.Key] = kv.Value;
+        s.Maps["Conquerors_Endgame_Recruit"] = new LabelStyleOverride();
         return s;
     }
 }
