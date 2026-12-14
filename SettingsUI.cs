@@ -486,8 +486,9 @@ public partial class ExileMapsCore
                 Draw = (r, _) => {
                     if (r.Ov != null) {
                         d |= DrawIconPickTinted("mi", null, () => r.Ov.MapIcon, v => r.Ov.MapIcon = v,
-                            () => r.Ov.MapIconTint, v => r.Ov.MapIconTint = v, r.Ov.OverrideMapIconTint);
-                        Controls.Tip("Node sprite for this layer. Circle means unset.");
+                            () => r.Ov.MapIconTint, v => r.Ov.MapIconTint = v, r.Ov.OverrideMapIconTint,
+                            () => r.Ov.MapIconScale, v => r.Ov.MapIconScale = v);
+                        Controls.Tip("Node sprite for this layer. Circle means unset, scale 1x means unset.");
                         ImGui.SameLine();
                         d |= Check("##mitint", () => r.Ov.OverrideMapIconTint, v => r.Ov.OverrideMapIconTint = v);
                         Controls.Tip("Tint the sprite with this colour, not the node colour.");
@@ -862,13 +863,22 @@ public partial class ExileMapsCore
 
     private bool DrawIconPickTinted(string id, string label,
         Func<SpriteIcon> getIcon, Action<SpriteIcon> setIcon,
-        Func<SColor> getTint, Action<SColor> setTint, bool tintEnabled = true)
+        Func<SColor> getTint, Action<SColor> setTint, bool tintEnabled = true,
+        Func<float> getScale = null, Action<float> setScale = null)
     {
         int index = (int)getIcon();
         var tint = getTint();
         string sheet = iconPickerSheet;
 
-        bool changed = Controls.IconPicker(id, iconSheets, ref sheet, ref index, ref tint, tintEnabled);
+        bool changed;
+        if (getScale != null && setScale != null) {
+            float scale = getScale();
+            changed = Controls.IconPicker(id, iconSheets, ref sheet, ref index, ref tint, ref scale,
+                0.25f, 3f, tintEnabled);
+            if (changed) setScale(scale);
+        } else {
+            changed = Controls.IconPicker(id, iconSheets, ref sheet, ref index, ref tint, tintEnabled);
+        }
         iconPickerSheet = sheet;
         if (changed) { setIcon((SpriteIcon)index); setTint(tint); }
 
