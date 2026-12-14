@@ -588,6 +588,9 @@ public partial class ExileMapsCore
         var map = MapOverride(node);
         if (map != null && HasMapIconScale(map))
             return map;
+        var biome = BiomeOverride(node);
+        if (biome != null && HasMapIconScale(biome))
+            return biome;
         return null;
     }
 
