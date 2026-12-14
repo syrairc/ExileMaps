@@ -360,6 +360,7 @@ public class LabelStyleOverride
     public SpriteIcon MapIcon { get; set; } = SpriteIcon.Circle;
     public bool OverrideMapIconTint { get; set; }
     public Color MapIconTint { get; set; } = Color.FromArgb(255, 255, 255, 255);
+    public float MapIconScale { get; set; } = 1f;
     public Color IconTint { get; set; } = Color.FromArgb(255, 255, 255, 255);
     public float IconSize { get; set; } = 24f;
 

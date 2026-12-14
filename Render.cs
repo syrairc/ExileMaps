@@ -282,6 +282,9 @@ public partial class ExileMapsCore
             return;
 
         var radius = (nodeCurrentPosition.Right - nodeCurrentPosition.Left) / 4 * Settings.Graphics.NodeRadius;
+        var scaleOv = ResolveMapIconScale(cachedNode);
+        if (scaleOv != null)
+            radius *= scaleOv.MapIconScale;
         var weight = cachedNode.Weight;
         Color color = NodeFillColor(cachedNode);
 
@@ -568,6 +571,23 @@ public partial class ExileMapsCore
         var biome = BiomeOverride(node);
         if (biome != null && biome.OverrideMapIconTint)
             return biome;
+        return null;
+    }
+
+    private static bool HasMapIconScale(LabelStyleOverride ov) => MathF.Abs(ov.MapIconScale - 1f) > 0.001f;
+
+    private LabelStyleOverride ResolveMapIconScale(Node node)
+    {
+        if (node.IsSpecial && HasMapIconScale(Settings.Labels.Special))
+            return Settings.Labels.Special;
+        if (node.IsFavorited && !node.IsDone && HasMapIconScale(Settings.Labels.Favorite))
+            return Settings.Labels.Favorite;
+        var content = HighestWeightContentOverride(node);
+        if (content != null && HasMapIconScale(content))
+            return content;
+        var map = MapOverride(node);
+        if (map != null && HasMapIconScale(map))
+            return map;
         return null;
     }
 

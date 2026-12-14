@@ -193,8 +193,9 @@ public partial class ExileMapsCore
                         () => ov.IconTint, v => ov.IconTint = v, ov.IconEnabled);
 
                     DrawIconPickTinted("qe_mapicon", "Map Icon", () => ov.MapIcon, v => ov.MapIcon = v,
-                        () => ov.MapIconTint, v => ov.MapIconTint = v, ov.OverrideMapIconTint);
-                    Controls.Tip("Node sprite for this map. Circle means unset.");
+                        () => ov.MapIconTint, v => ov.MapIconTint = v, ov.OverrideMapIconTint,
+                        () => ov.MapIconScale, v => ov.MapIconScale = v);
+                    Controls.Tip("Node sprite for this map. Circle means unset, scale 1x means unset.");
                     ImGui.SameLine();
                     bool tintOn = ov.OverrideMapIconTint;
                     if (ImGui.Checkbox("Tint##qe_maptint", ref tintOn)) ov.OverrideMapIconTint = tintOn;
