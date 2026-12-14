@@ -407,7 +407,9 @@ public partial class ExileMapsCore
 
     #region Styles
 
-    private sealed record LabelRow(string Key, string Name, LabelStyleOverride Ov, bool IsMap = false);
+    private enum LabelRowKind { Fixed, Content, Map, Biome }
+
+    private sealed record LabelRow(string Key, string Name, LabelStyleOverride Ov, LabelRowKind Kind = LabelRowKind.Fixed);
 
     private readonly List<LabelRow> labelRows = [];
 
@@ -435,9 +437,11 @@ public partial class ExileMapsCore
         labelRows.Add(new LabelRow("__favorite", "Favorite Maps", L.Favorite));
         labelRows.Add(new LabelRow("__special", "Special Maps", L.Special));
         foreach (var kv in L.Content.OrderBy(kv => ContentOverrideName(kv.Key)))
-            labelRows.Add(new LabelRow(kv.Key, ContentOverrideName(kv.Key), kv.Value));
+            labelRows.Add(new LabelRow(kv.Key, ContentOverrideName(kv.Key), kv.Value, LabelRowKind.Content));
         foreach (var kv in L.Maps.OrderBy(kv => MapOverrideName(kv.Key)))
-            labelRows.Add(new LabelRow(kv.Key, MapOverrideName(kv.Key), kv.Value, true));
+            labelRows.Add(new LabelRow(kv.Key, MapOverrideName(kv.Key), kv.Value, LabelRowKind.Map));
+        foreach (var kv in L.Biomes.OrderBy(kv => BiomeOverrideName(kv.Key)))
+            labelRows.Add(new LabelRow(kv.Key, BiomeOverrideName(kv.Key), kv.Value, LabelRowKind.Biome));
 
         if (!GameDataPending())
         {
@@ -463,10 +467,22 @@ public partial class ExileMapsCore
                 L.Maps[addedMap] = new LabelStyleOverride();
                 d = true;
             }
+
+            ImGui.SameLine();
+            if (Combo.SearchCombo("add_biome_ov", "Add biome override...",
+                    Settings.GameData.Biomes.Keys
+                        .Where(k => !L.Biomes.ContainsKey(k))
+                        .OrderBy(BiomeOverrideName)
+                        .Select(k => (k, BiomeOverrideName(k))),
+                    ref biomeOverrideAddFilter, out string addedBiome))
+            {
+                L.Biomes[addedBiome] = new LabelStyleOverride();
+                d = true;
+            }
         }
 
         string removeKey = null;
-        bool removeIsMap = false;
+        LabelRowKind removeKind = LabelRowKind.Fixed;
 
         var cols = new[] {
             new TableColumn<LabelRow> {
@@ -512,7 +528,7 @@ public partial class ExileMapsCore
                             ? "Draw a star beside favorited maps that haven't been run yet."
                             : isSpecial
                                 ? "Draw the marker above special map nodes."
-                                : "Draw a sprite beside the label. One winner: Content beats Map.",
+                                : "Draw a sprite beside the label. One winner: Content beats Map beats Biome.",
                         enableGet: isSpecial ? () => Settings.Graphics.ShowSpecialMapIndicator : null,
                         enableSet: isSpecial ? v => Settings.Graphics.ShowSpecialMapIndicator = v : null);
                 },
@@ -524,7 +540,7 @@ public partial class ExileMapsCore
                     ImGui.AlignTextToFramePadding();
                     ImGui.TextDisabled("x");
                     Controls.Tip("Remove this override.");
-                    if (ImGui.IsItemClicked()) { removeKey = r.Key; removeIsMap = r.IsMap; }
+                    if (ImGui.IsItemClicked()) { removeKey = r.Key; removeKind = r.Kind; }
                 },
             },
         };
@@ -533,7 +549,11 @@ public partial class ExileMapsCore
         SortableTable.Draw("label_styles", labelRows, cols, ref noFilter);
 
         if (removeKey != null) {
-            if (removeIsMap) L.Maps.Remove(removeKey); else L.Content.Remove(removeKey);
+            switch (removeKind) {
+                case LabelRowKind.Map: L.Maps.Remove(removeKey); break;
+                case LabelRowKind.Biome: L.Biomes.Remove(removeKey); break;
+                default: L.Content.Remove(removeKey); break;
+            }
             d = true;
         }
         return d;
@@ -541,6 +561,7 @@ public partial class ExileMapsCore
 
     private string contentOverrideAddFilter = "";
     private string mapOverrideAddFilter = "";
+    private string biomeOverrideAddFilter = "";
 
     private readonly TextStyle _labelSwatchScratch = new();
 
@@ -549,6 +570,9 @@ public partial class ExileMapsCore
 
     private string MapOverrideName(string key) =>
         Settings.GameData.Maps.TryGetValue(key, out var i) ? i.Name : key;
+
+    private string BiomeOverrideName(string key) =>
+        SplitPascalCase(Settings.GameData.Biomes.TryGetValue(key, out var i) && !string.IsNullOrEmpty(i.Name) ? i.Name : key);
 
     private bool DrawOverrideIconCell(LabelStyleOverride o, bool showPlacement, string tip,
         Func<bool> enableGet = null, Action<bool> enableSet = null)
