@@ -1036,33 +1036,9 @@ public static class Controls
             size, cell, columns, tintEnabled);
     }
 
-    /// <summary>
-    /// The tint-only popup plus a relative Scale slider, for a sprite whose size is a multiple of
-    /// something the caller works out at draw time (a node's radius) rather than a pixel count.
-    /// The preview draws <see cref="ScalePreviewPx"/> times the scale.
-    /// </summary>
-    /// <param name="scale">Written back by the popup's own scale slider.</param>
-    /// <returns>True the frame a cell, the tint or the scale changes.</returns>
-    public static bool IconPicker(string id, IconSheet[] sheets, ref string sheet, ref int index,
-        ref SColor tint, ref float scale, float minScale = 0.25f, float maxScale = 3f, bool tintEnabled = true,
-        float size = 22f, float cell = 32f, int columns = 8)
-    {
-        float s = Math.Clamp(scale, minScale, maxScale);
-        int px = (int)MathF.Round(ScalePreviewPx * s);
-        int maxPx = (int)MathF.Ceiling(ScalePreviewPx * maxScale);
-        bool changed = IconPicker(id, sheets, ref sheet, ref index, ref tint, ref px, true, 1, maxPx, false,
-            size, cell, columns, tintEnabled,
-            extra: () => SliderFloat("Scale", ref s, minScale, maxScale, "pscale", "%.2fx"));
-        scale = s;
-        return changed;
-    }
-
-    /// <summary>Preview size, in pixels, of a sprite at scale 1 in the scale-bearing picker.</summary>
-    public const int ScalePreviewPx = 32;
-
     static bool IconPicker(string id, IconSheet[] sheets, ref string sheet, ref int index,
         ref SColor tint, ref int drawSize, bool preview, int minSize, int maxSize, bool showSize,
-        float size, float cell, int columns, bool tintEnabled = true, Func<bool> extra = null)
+        float size, float cell, int columns, bool tintEnabled = true)
     {
         if (sheets == null || sheets.Length == 0) return false;
         bool changed = false;
@@ -1128,11 +1104,6 @@ public static class Controls
                 {
                     ImGui.SetNextItemWidth(160f);
                     if (ImGui.SliderInt("Size", ref drawSize, minSize, maxSize)) changed = true;
-                }
-                if (extra != null)
-                {
-                    ImGui.SetNextItemWidth(160f);
-                    changed |= extra();
                 }
                 changed |= Color("Tint", ref tint, "ptint");
                 // picking a cell leaves this popup open (that's the point of the preview), so it needs a

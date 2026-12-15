@@ -407,9 +407,7 @@ public partial class ExileMapsCore
 
     #region Styles
 
-    private enum LabelRowKind { Fixed, Content, Map, Biome }
-
-    private sealed record LabelRow(string Key, string Name, LabelStyleOverride Ov, LabelRowKind Kind = LabelRowKind.Fixed);
+    private sealed record LabelRow(string Key, string Name, LabelStyleOverride Ov, bool IsMap = false);
 
     private readonly List<LabelRow> labelRows = [];
 
@@ -437,11 +435,9 @@ public partial class ExileMapsCore
         labelRows.Add(new LabelRow("__favorite", "Favorite Maps", L.Favorite));
         labelRows.Add(new LabelRow("__special", "Special Maps", L.Special));
         foreach (var kv in L.Content.OrderBy(kv => ContentOverrideName(kv.Key)))
-            labelRows.Add(new LabelRow(kv.Key, ContentOverrideName(kv.Key), kv.Value, LabelRowKind.Content));
+            labelRows.Add(new LabelRow(kv.Key, ContentOverrideName(kv.Key), kv.Value));
         foreach (var kv in L.Maps.OrderBy(kv => MapOverrideName(kv.Key)))
-            labelRows.Add(new LabelRow(kv.Key, MapOverrideName(kv.Key), kv.Value, LabelRowKind.Map));
-        foreach (var kv in L.Biomes.OrderBy(kv => BiomeOverrideName(kv.Key)))
-            labelRows.Add(new LabelRow(kv.Key, BiomeOverrideName(kv.Key), kv.Value, LabelRowKind.Biome));
+            labelRows.Add(new LabelRow(kv.Key, MapOverrideName(kv.Key), kv.Value, true));
 
         if (!GameDataPending())
         {
@@ -467,22 +463,10 @@ public partial class ExileMapsCore
                 L.Maps[addedMap] = new LabelStyleOverride();
                 d = true;
             }
-
-            ImGui.SameLine();
-            if (Combo.SearchCombo("add_biome_ov", "Add biome override...",
-                    Settings.GameData.Biomes.Keys
-                        .Where(k => !L.Biomes.ContainsKey(k))
-                        .OrderBy(BiomeOverrideName)
-                        .Select(k => (k, BiomeOverrideName(k))),
-                    ref biomeOverrideAddFilter, out string addedBiome))
-            {
-                L.Biomes[addedBiome] = new LabelStyleOverride();
-                d = true;
-            }
         }
 
         string removeKey = null;
-        LabelRowKind removeKind = LabelRowKind.Fixed;
+        bool removeIsMap = false;
 
         var cols = new[] {
             new TableColumn<LabelRow> {
@@ -502,9 +486,8 @@ public partial class ExileMapsCore
                 Draw = (r, _) => {
                     if (r.Ov != null) {
                         d |= DrawIconPickTinted("mi", null, () => r.Ov.MapIcon, v => r.Ov.MapIcon = v,
-                            () => r.Ov.MapIconTint, v => r.Ov.MapIconTint = v, r.Ov.OverrideMapIconTint,
-                            () => r.Ov.MapIconScale, v => r.Ov.MapIconScale = v);
-                        Controls.Tip("Node sprite for this layer. Circle means unset, scale 1x means unset.");
+                            () => r.Ov.MapIconTint, v => r.Ov.MapIconTint = v, r.Ov.OverrideMapIconTint);
+                        Controls.Tip("Node sprite for this layer. Circle means unset.");
                         ImGui.SameLine();
                         d |= Check("##mitint", () => r.Ov.OverrideMapIconTint, v => r.Ov.OverrideMapIconTint = v);
                         Controls.Tip("Tint the sprite with this colour, not the node colour.");
@@ -529,7 +512,7 @@ public partial class ExileMapsCore
                             ? "Draw a star beside favorited maps that haven't been run yet."
                             : isSpecial
                                 ? "Draw the marker above special map nodes."
-                                : "Draw a sprite beside the label. One winner: Content beats Map beats Biome.",
+                                : "Draw a sprite beside the label. One winner: Content beats Map.",
                         enableGet: isSpecial ? () => Settings.Graphics.ShowSpecialMapIndicator : null,
                         enableSet: isSpecial ? v => Settings.Graphics.ShowSpecialMapIndicator = v : null);
                 },
@@ -541,7 +524,7 @@ public partial class ExileMapsCore
                     ImGui.AlignTextToFramePadding();
                     ImGui.TextDisabled("x");
                     Controls.Tip("Remove this override.");
-                    if (ImGui.IsItemClicked()) { removeKey = r.Key; removeKind = r.Kind; }
+                    if (ImGui.IsItemClicked()) { removeKey = r.Key; removeIsMap = r.IsMap; }
                 },
             },
         };
@@ -550,11 +533,7 @@ public partial class ExileMapsCore
         SortableTable.Draw("label_styles", labelRows, cols, ref noFilter);
 
         if (removeKey != null) {
-            switch (removeKind) {
-                case LabelRowKind.Map: L.Maps.Remove(removeKey); break;
-                case LabelRowKind.Biome: L.Biomes.Remove(removeKey); break;
-                default: L.Content.Remove(removeKey); break;
-            }
+            if (removeIsMap) L.Maps.Remove(removeKey); else L.Content.Remove(removeKey);
             d = true;
         }
         return d;
@@ -562,7 +541,6 @@ public partial class ExileMapsCore
 
     private string contentOverrideAddFilter = "";
     private string mapOverrideAddFilter = "";
-    private string biomeOverrideAddFilter = "";
 
     private readonly TextStyle _labelSwatchScratch = new();
 
@@ -571,9 +549,6 @@ public partial class ExileMapsCore
 
     private string MapOverrideName(string key) =>
         Settings.GameData.Maps.TryGetValue(key, out var i) ? i.Name : key;
-
-    private string BiomeOverrideName(string key) =>
-        SplitPascalCase(Settings.GameData.Biomes.TryGetValue(key, out var i) && !string.IsNullOrEmpty(i.Name) ? i.Name : key);
 
     private bool DrawOverrideIconCell(LabelStyleOverride o, bool showPlacement, string tip,
         Func<bool> enableGet = null, Action<bool> enableSet = null)
@@ -887,22 +862,13 @@ public partial class ExileMapsCore
 
     private bool DrawIconPickTinted(string id, string label,
         Func<SpriteIcon> getIcon, Action<SpriteIcon> setIcon,
-        Func<SColor> getTint, Action<SColor> setTint, bool tintEnabled = true,
-        Func<float> getScale = null, Action<float> setScale = null)
+        Func<SColor> getTint, Action<SColor> setTint, bool tintEnabled = true)
     {
         int index = (int)getIcon();
         var tint = getTint();
         string sheet = iconPickerSheet;
 
-        bool changed;
-        if (getScale != null && setScale != null) {
-            float scale = getScale();
-            changed = Controls.IconPicker(id, iconSheets, ref sheet, ref index, ref tint, ref scale,
-                0.25f, 3f, tintEnabled);
-            if (changed) setScale(scale);
-        } else {
-            changed = Controls.IconPicker(id, iconSheets, ref sheet, ref index, ref tint, tintEnabled);
-        }
+        bool changed = Controls.IconPicker(id, iconSheets, ref sheet, ref index, ref tint, tintEnabled);
         iconPickerSheet = sheet;
         if (changed) { setIcon((SpriteIcon)index); setTint(tint); }
 

@@ -899,7 +899,6 @@ public static class GraphicsPresets
     {
         foreach (var ov in labels.Content.Values) ov.Enabled = on;
         foreach (var ov in labels.Maps.Values) ov.Enabled = on;
-        foreach (var ov in labels.Biomes.Values) ov.Enabled = on;
     }
 
     private static void SetAtlasPointIcons(ContentDisplaySettings c, bool on)
@@ -926,7 +925,6 @@ public static class GraphicsPresets
         AlphaIcons(p.Labels.Special);
         foreach (var ov in p.Labels.Content.Values) AlphaIcons(ov);
         foreach (var ov in p.Labels.Maps.Values) AlphaIcons(ov);
-        foreach (var ov in p.Labels.Biomes.Values) AlphaIcons(ov);
     }
 
     private static void AlphaIcons(LabelStyleOverride ov)

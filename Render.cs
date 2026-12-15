@@ -262,17 +262,6 @@ public partial class ExileMapsCore
         return id != null && Settings.Labels.Maps.TryGetValue(id, out var ov) && ov.Enabled ? ov : null;
     }
 
-    private LabelStyleOverride BiomeOverride(Node n)
-    {
-        var overrides = Settings.Labels.Biomes;
-        if (n == null || overrides.Count == 0)
-            return null;
-        foreach (var id in n.Biomes.Keys)
-            if (overrides.TryGetValue(id, out var ov) && ov.Enabled)
-                return ov;
-        return null;
-    }
-
     private void DrawMapNode(Node cachedNode, RectangleF nodeCurrentPosition)
     {
         if (cachedNode.IsDone || !MapTune(cachedNode).Highlight)
@@ -282,9 +271,6 @@ public partial class ExileMapsCore
             return;
 
         var radius = (nodeCurrentPosition.Right - nodeCurrentPosition.Left) / 4 * Settings.Graphics.NodeRadius;
-        var scaleOv = ResolveMapIconScale(cachedNode);
-        if (scaleOv != null)
-            radius *= scaleOv.MapIconScale;
         var weight = cachedNode.Weight;
         Color color = NodeFillColor(cachedNode);
 
@@ -483,8 +469,6 @@ public partial class ExileMapsCore
         var s = _scratchLabelStyle;
         s.CopyFrom(Settings.Labels.Base);
 
-        BiomeOverride(node)?.ApplyTo(s);
-
         MapOverride(node)?.ApplyTo(s);
 
         HighestWeightContentOverride(node)?.ApplyTo(s);
@@ -532,9 +516,6 @@ public partial class ExileMapsCore
         var map = MapOverride(node);
         if (map != null && map.IconEnabled)
             return map;
-        var biome = BiomeOverride(node);
-        if (biome != null && biome.IconEnabled)
-            return biome;
         return null;
     }
 
@@ -550,9 +531,6 @@ public partial class ExileMapsCore
         var map = MapOverride(node);
         if (map != null && map.MapIcon != SpriteIcon.Circle)
             return map;
-        var biome = BiomeOverride(node);
-        if (biome != null && biome.MapIcon != SpriteIcon.Circle)
-            return biome;
         return null;
     }
 
@@ -568,29 +546,6 @@ public partial class ExileMapsCore
         var map = MapOverride(node);
         if (map != null && map.OverrideMapIconTint)
             return map;
-        var biome = BiomeOverride(node);
-        if (biome != null && biome.OverrideMapIconTint)
-            return biome;
-        return null;
-    }
-
-    private static bool HasMapIconScale(LabelStyleOverride ov) => MathF.Abs(ov.MapIconScale - 1f) > 0.001f;
-
-    private LabelStyleOverride ResolveMapIconScale(Node node)
-    {
-        if (node.IsSpecial && HasMapIconScale(Settings.Labels.Special))
-            return Settings.Labels.Special;
-        if (node.IsFavorited && !node.IsDone && HasMapIconScale(Settings.Labels.Favorite))
-            return Settings.Labels.Favorite;
-        var content = HighestWeightContentOverride(node);
-        if (content != null && HasMapIconScale(content))
-            return content;
-        var map = MapOverride(node);
-        if (map != null && HasMapIconScale(map))
-            return map;
-        var biome = BiomeOverride(node);
-        if (biome != null && HasMapIconScale(biome))
-            return biome;
         return null;
     }
 
