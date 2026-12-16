@@ -719,6 +719,12 @@ public partial class ExileMapsCore
                 Body = () => { DrawAtlasOverviewBody(); return false; },
             },
             new ExileImGui2.NavItem {
+                Key = "progress", Label = "Atlas Progress",
+                Icon = LoadPanelTexture("rail-progress.png", required: false) is var pi && pi != IntPtr.Zero ? pi : atlas,
+                Badge = () => progressPlan.Count > 0 ? progressPlan[^1].CumPoints.ToString() : null,
+                Body = () => { DrawProgressBody(); return false; },
+            },
+            new ExileImGui2.NavItem {
                 Key = "rite", Label = "Rite of the Nameless",
                 Icon = LoadPanelTexture("rail-rite.png", required: false),
                 Body = () => { DrawRitualBody(); return false; },
@@ -865,6 +871,9 @@ public partial class ExileMapsCore
                 Node nextStop = Settings.Tours.ShowNextStopTarget
                     ? t.ResolvedStops.FirstOrDefault(n => n != null && !n.IsDone)
                     : null;
+
+                if (nextStop != null)
+                    DrawOffscreenArrow(nextStop, t.Color, $"{t.Name}: {nextStop.Name}");
 
                 for (int i = 0; i < t.ResolvedStops.Count; i++)
                 {

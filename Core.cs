@@ -457,6 +457,8 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
         DrawTours();
         if (perf) PerfMonitor.Record("Render.Tours", Stopwatch.GetTimestamp() - t0);
 
+        DrawProgressPlan();
+
         DrawCacheProgressBar();
     }
 

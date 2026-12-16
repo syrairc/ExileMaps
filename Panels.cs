@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Reflection;
@@ -297,6 +298,10 @@ public partial class ExileMapsCore
                 string parentAddr = $"{node.ParentAddress:X}";
                 if (ImGui.SmallButton($"Copy Parent Address##nd")) ImGui.SetClipboardText(parentAddr);
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Copy {parentAddr} to clipboard");
+                ImGui.SameLine();
+                if (ImGui.SmallButton("Save dump##nd")) nodeDumpResult = DumpNodeDebug(node);
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Write everything known about this node (passive, stats, tooltip, properties) to a text file.");
+                if (!string.IsNullOrEmpty(nodeDumpResult)) ImGui.TextDisabled(nodeDumpResult);
 
                 ImGui.Separator();
 
@@ -377,6 +382,79 @@ public partial class ExileMapsCore
             LogError("Error drawing node debug panel: " + e.Message);
             debugNodeOpen = false;
             debugNode = null;
+        }
+    }
+
+    private string nodeDumpResult = "";
+
+    private static void DumpProps(System.Text.StringBuilder sb, string title, object obj)
+    {
+        sb.AppendLine($"--- {title} ---");
+        if (obj == null) { sb.AppendLine("(null)"); return; }
+        foreach (var p in obj.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)) {
+            if (p.GetIndexParameters().Length > 0) continue;
+            try {
+                var v = p.GetValue(obj);
+                if (v == null) { sb.AppendLine($"{p.Name} = null"); continue; }
+                var t = v.GetType();
+                if (DebugIsLeaf(t)) sb.AppendLine($"{p.Name} = {DebugLeafText(p.Name, v)}");
+                else if (v is IEnumerable en && v is not string) {
+                    var items = new List<string>();
+                    foreach (var o in en) { items.Add(o?.ToString() ?? "null"); if (items.Count >= 30) break; }
+                    sb.AppendLine($"{p.Name} = [{string.Join(" | ", items)}]");
+                }
+                else sb.AppendLine($"{p.Name} = ({t.Name}) {v}");
+            } catch { }
+        }
+    }
+
+    private string DumpNodeDebug(Node node)
+    {
+        try {
+            var sb = new System.Text.StringBuilder();
+            var el = node.MapNode?.Element;
+            sb.AppendLine(node.ToString());
+            sb.AppendLine(node.DebugText());
+            sb.AppendLine($"GivesAtlasPoint={node.GivesAtlasPoint} HasAtlasQuest={node.HasAtlasQuest} AtlasPointType={node.AtlasPointType}");
+            sb.AppendLine($"AtlasMods: {string.Join("; ", node.AtlasMods.Select(m => $"{m.Text} [{m.Key}={m.Value}]"))}");
+            sb.AppendLine($"SpecialModifiers: {string.Join("; ", node.SpecialModifiers)}");
+            sb.AppendLine($"ModifierDetails: {string.Join("; ", node.ModifierDetails)}");
+            if (Settings.Progress.Learned.TryGetValue(node.Name ?? "", out var ln))
+                sb.AppendLine($"Learned: points={ln.Points} tier={ln.Tier} prereq={ln.Prereq}");
+
+            DumpProps(sb, "Element", el);
+            object entry = null, passive = null;
+            try { entry = el?.AtlasEntry; } catch { }
+            try { passive = el?.AtlasEntry?.PassiveSkill; } catch { }
+            DumpProps(sb, "AtlasEntry", entry);
+            DumpProps(sb, "PassiveSkill", passive);
+            try {
+                if (passive is ExileCore2.PoEMemory.FilesInMemory.PassiveSkill ps) {
+                    sb.AppendLine("PassiveSkill.Stats:");
+                    foreach (var (stat, val) in ps.Stats) sb.AppendLine($"  {stat?.Key ?? stat?.ToString()} = {val}");
+                }
+            } catch { }
+            try { DumpProps(sb, "AtlasEntry.MapContent", (entry as dynamic)?.MapContent); } catch { }
+            try { DumpProps(sb, "Map", el?.Map); } catch { }
+            try { DumpProps(sb, "Area", el?.Area); } catch { }
+            try { DumpProps(sb, "HideoutReward", el?.HideoutReward); } catch { }
+
+            if (!string.IsNullOrEmpty(progressLastTipNode) && string.Equals(progressLastTipNode, node.Name, StringComparison.OrdinalIgnoreCase)) {
+                sb.AppendLine("--- Last hovered tooltip text ---");
+                foreach (var l in progressLastTip) sb.AppendLine(l);
+            } else sb.AppendLine("(hover this node first so its tooltip is captured, then Save dump again)");
+
+            string dir = Path.Combine(DirectoryFullName, "debug");
+            Directory.CreateDirectory(dir);
+            string safe = string.Concat((node.Name ?? "node").Select(c => char.IsLetterOrDigit(c) ? c : '_'));
+            string file = Path.Combine(dir, $"node_{safe}_{node.Coordinates.X}_{node.Coordinates.Y}.txt");
+            File.WriteAllText(file, sb.ToString());
+            ImGui.SetClipboardText(file);
+            LogMessage("Node dump saved: " + file);
+            return "Saved (path copied): " + file;
+        } catch (Exception e) {
+            LogError("DumpNodeDebug: " + e.Message);
+            return "Dump failed: " + e.Message;
         }
     }
 

@@ -575,6 +575,7 @@ public class Profile
     public MapSettings MapAppearance { get; set; } = new();
     public WaypointSettings Waypoints { get; set; } = new();
     public TourSettings Tours { get; set; } = new();
+    public AtlasProgressSettings Progress { get; set; } = new();
     public AtlasOverviewSettings AtlasOverview { get; set; } = new();
     public ExpeditionSettings Expeditions { get; set; } = new();
     public ContentDisplaySettings ContentDisplay { get; set; } = new();

@@ -483,6 +483,8 @@ public class ExileMapsSettings : ISettings
 
     [JsonIgnore] public TourSettings Tours => Active.Tours;
 
+    [JsonIgnore] public AtlasProgressSettings Progress => Active.Progress;
+
     [JsonIgnore] public MapSettings Maps => Active.MapAppearance;
     [JsonIgnore] public WaypointSettings Waypoints => Active.Waypoints;
 
@@ -681,6 +683,45 @@ public class GraphicSettings
 public class AtlasOverviewSettings
 {
     public int ReachableSteps = 5;
+}
+
+public class AtlasProgressSettings
+{
+    public bool Enabled { get; set; } = true;
+    public bool ShowLabels { get; set; } = true;
+    public bool IncludeQuests { get; set; } = true;
+    // Arrow at the screen edge pointing at the first map to run when it is off-screen.
+    public bool ShowArrow { get; set; } = true;
+    public bool ShowMarkers { get; set; } = true;
+    public bool StartFromUnlocked { get; set; } = true;
+    public bool IncludeVisited { get; set; } = true;
+    public bool DetectBonusMaps { get; set; } = true;
+    public bool BlockQuestGates { get; set; } = true;
+    public bool IncludeUnknownTowers { get; set; } = false;
+    // "x,y" -> true = tooltip showed an unmet "Complete the X to access", false = no lock seen.
+    public Dictionary<string, bool> LockState { get; set; } = new();
+    public int MarkerSize { get; set; } = 40;
+    public float ArrowSize { get; set; } = 64f;
+    public float ArrowInset { get; set; } = 80f;
+    public bool ArrowPulse { get; set; } = true;
+    public bool ShowStartMarker { get; set; } = true;
+    public int ArrowColorArgb { get; set; } = unchecked((int)0xFFFF5FC8);
+    // 0 = always go for the nearest point-map; 100 = rank purely by maps per point (favours 2-point maps).
+    public int MultiPointBonus { get; set; } = 25;
+    public int MaxTargets { get; set; } = 6;
+    // ARGB ints so they serialize trivially.
+    public int FirstColorArgb { get; set; } = unchecked((int)0xFF50FF78);
+    public int NextColorArgb { get; set; } = unchecked((int)0xFFFFCD3C);
+    public Dictionary<string, int> PointOverrides { get; set; } = new();
+    // Read from in-game node tooltips while hovering (key = map name).
+    public Dictionary<string, LearnedNode> Learned { get; set; } = new();
+}
+
+public class LearnedNode
+{
+    public int Points { get; set; }
+    public int Tier { get; set; }
+    public string Prereq { get; set; }
 }
 
 public class TourSettings
