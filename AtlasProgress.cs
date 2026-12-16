@@ -47,10 +47,15 @@ public partial class ExileMapsCore
     // Learned from tooltips you hover (key "x,y"); unknown Precursor Towers are excluded unless enabled.
     private static string LockKey(Node n) => $"{n.Coordinates.X},{n.Coordinates.Y}";
 
+    private Dictionary<string, Node> progressByName = new(StringComparer.OrdinalIgnoreCase);
+
     private bool IsHardLocked(Node n)
     {
         if (n == null || n.IsCompleted) return false;
         var s = Settings.Progress;
+        // Prerequisite node (e.g. Western Gateway) already completed -> the gate is open, whatever was learned before.
+        if (!string.IsNullOrEmpty(n.Name) && ProgressPrereqFor(n.Name) is { } pre
+            && progressByName.TryGetValue(pre, out var pn) && pn.IsCompleted) return false;
         if (s.LockState.Count > 0 && s.LockState.TryGetValue(LockKey(n), out bool l)) return l;
         return string.Equals(n.Name, "Precursor Tower", StringComparison.OrdinalIgnoreCase) && !s.IncludeUnknownTowers;
     }
@@ -158,13 +163,15 @@ public partial class ExileMapsCore
         List<Node> all;
         lock (mapCacheLock) all = mapCache.Values.ToList();
 
+        var byName = new Dictionary<string, Node>(StringComparer.OrdinalIgnoreCase);
+        foreach (var n in all)
+            if (!string.IsNullOrEmpty(n.Name) && !byName.ContainsKey(n.Name)) byName[n.Name] = n;
+        progressByName = byName;
+
         var candidates = all.Where(IsProgressTarget).ToList();
         progressCandidates = candidates.Count;
         var plan = new List<ProgressStep>();
         var planned = new HashSet<Vector2i>();
-        var byName = new Dictionary<string, Node>(StringComparer.OrdinalIgnoreCase);
-        foreach (var n in all)
-            if (!string.IsNullOrEmpty(n.Name) && !byName.ContainsKey(n.Name)) byName[n.Name] = n;
 
         int cumMaps = 0, cumPts = 0;
         int max = Math.Max(1, Settings.Progress.MaxTargets);
