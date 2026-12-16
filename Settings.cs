@@ -687,7 +687,7 @@ public class AtlasOverviewSettings
 
 public class AtlasProgressSettings
 {
-    public bool Enabled { get; set; } = true;
+    public bool Enabled { get; set; } = false;
     public bool ShowLabels { get; set; } = true;
     public bool IncludeQuests { get; set; } = true;
     // Arrow at the screen edge pointing at the first map to run when it is off-screen.
