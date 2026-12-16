@@ -2,9 +2,9 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using System.Reflection;
 using System.Text.RegularExpressions;
 using ExileCore2.PoEMemory.Elements.AtlasElements;
+using ExileCore2.PoEMemory;
 using GameOffsets2.Native;
 using ExileMaps.Classes;
 using System.Drawing;
@@ -703,20 +703,14 @@ public partial class ExileMapsCore
         }
     }
 
-    private static readonly PropertyInfo AtlasChildrenProp =
-        typeof(AtlasPanelNode).GetProperty("AtlasChildren", BindingFlags.NonPublic | BindingFlags.Instance);
+    private static Element IconHost(Element node) {
+        long count = node?.ChildCount ?? 0;
+        return count == 0 ? null : node.GetChildAtIndex((int)count - 1)?.GetChildAtIndex(0);
+    }
 
     private void AddSpecialModifiers(AtlasNodeDescription node, Node toNode) {
         try {
-            var element = node?.Element;
-            if (element == null)
-                return;
-
-            IEnumerable<AtlasPanelNodeChild> children = null;
-            if (AtlasChildrenProp != null)
-                children = AtlasChildrenProp.GetValue(element) as IEnumerable<AtlasPanelNodeChild>;
-            if (children == null || !children.Any())
-                children = element.GetChildrenAs<AtlasPanelNodeChild>();
+            var children = IconHost(node?.Element)?.GetChildrenAs<AtlasPanelNodeChild>();
             if (children == null)
                 return;
 

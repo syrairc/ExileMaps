@@ -453,14 +453,15 @@ public partial class ExileMapsCore
             DrawWaypointPath(waypoint);
 
         RectangleF nodeRect = GetNodeRect(node);
-        if (nodeRect.Width <= 0 || !IsOnScreen(nodeRect.Center))
+        if (nodeRect.Width <= 0 || !cachedScreenRect.Contains(nodeRect.Center))
             return;
 
         Vector2 waypointSize = new Vector2(48, 48);
 
         Vector2 iconPosition = nodeRect.Center - new Vector2(0, nodeRect.Height / 2);
 
-        var child = node.MapNode.Element.GetChildAtIndex(0);
+        var element = node.MapNode.Element;
+        var child = element.ChildCount > 0 ? element.GetChildAtIndex((int)element.ChildCount - 1) : null;
         if (child != null)
             iconPosition -= new Vector2(0, child.GetClientRect().Height);
 
@@ -643,7 +644,8 @@ public partial class ExileMapsCore
         float phi = (float)Math.Atan2(direction.Y, direction.X) + (float)(Math.PI / 2);
 
         Color color = Color.FromArgb(255, waypoint.Color);
-        DrawRotatedImage(arrowId, arrowPosition, arrowSize, phi, color);
+        if (!Blocked(new RectangleF(arrowPosition.X, arrowPosition.Y, arrowSize.X, arrowSize.Y)))
+            DrawRotatedImage(arrowId, arrowPosition, arrowSize, phi, color);
          Vector2 textPosition = arrowPosition + new Vector2(arrowSize.X / 2, arrowSize.Y / 2);
         textPosition = Vector2.Lerp(textPosition, screenCenter, 0.10f);
         if (Settings.Waypoints.InverWaypointArrowsColors)
@@ -1426,7 +1428,7 @@ public partial class ExileMapsCore
         if (frameHoverExpeditionMaps.Count == 0) return;
         foreach (var (node, rect) in nodePositions)
         {
-            if (!frameHoverExpeditionMaps.Contains(node.Coordinates)) continue;
+            if (!frameHoverExpeditionMaps.Contains(node.Coordinates) || Blocked(rect)) continue;
             float radius = MathF.Max(rect.Width, rect.Height) * 0.62f;
             Graphics.DrawCircle(rect.Center, radius, frameHoverExpeditionTint, 3f, 24);
         }
@@ -1438,7 +1440,7 @@ public partial class ExileMapsCore
         Color color = Settings.Expeditions.HighlightColor;
         foreach (var (node, rect) in nodePositions)
         {
-            if (!highlightedExpeditionCoords.Contains(node.Coordinates)) continue;
+            if (!highlightedExpeditionCoords.Contains(node.Coordinates) || Blocked(rect)) continue;
             var center = rect.Center;
             float radius = MathF.Max(rect.Width, rect.Height) * 0.62f;
             Graphics.DrawCircle(center, radius, color, 3f, 24);
@@ -1596,7 +1598,7 @@ public partial class ExileMapsCore
         if (!NodeRectAt(coord, out var rect)) return false;
         float size = MathF.Max(rect.Width, rect.Height) * MarkerScale;
         iconRect = new RectangleF(rect.Center.X - size / 2f, rect.Top - size, size, size);
-        return IsOnScreen(iconRect.Center);
+        return cachedScreenRect.Contains(iconRect.Center) && !Blocked(iconRect);
     }
 
     private static string RumorRow(string content, string hint)

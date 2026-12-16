@@ -92,16 +92,20 @@ public partial class ExileMapsCore
                 return;
 
             var rect = WorldAlignedRect(node, node.MapNode.Element.GetClientRect());
+            activeExcludes = staticExcludes;
             if (Settings.Graphics.DrawNodes.HasFlag(StateOf(node)))
                 DrawMapNode(node, rect);
             DrawContentRow(node, rect);
             DrawOverrideIcon(node, rect);
             DrawSpecialIndicator(node, rect);
+            activeExcludes = null;
             using (Graphics.SetTextScale(1.0f))
                 DrawMapName(node, rect);
             DrawSpecialMapName(node, rect);
         } catch (Exception e) {
             DebugSwallow("Render: hovered node over tooltip", e);
+        } finally {
+            activeExcludes = null;
         }
     }
 
@@ -281,7 +285,7 @@ public partial class ExileMapsCore
         if (Settings.Graphics.UseNodeIcons) {
             DrawNodeSprite(nodeCurrentPosition.Center, radius * 2f, radius * 2f,
                 ResolveMapIcon(cachedNode)?.MapIcon ?? SpriteIcon.Circle, color);
-        } else {
+        } else if (!Blocked(new RectangleF(nodeCurrentPosition.Center.X - radius, nodeCurrentPosition.Center.Y - radius, radius * 2f, radius * 2f))) {
             Graphics.DrawCircleFilled(nodeCurrentPosition.Center, radius, color, 16);
         }
     }
@@ -295,7 +299,10 @@ public partial class ExileMapsCore
     private void DrawNodeSprite(Vector2 center, float width, float height, SpriteIcon icon, Color color, bool allowFlatten = true)
     {
         float h = allowFlatten ? height * (1f - 0.180f) : height;
-        Graphics.DrawImage(CustomIconsName, new RectangleF(center.X - width / 2f, center.Y - h / 2f, width, h), GetSpriteUV(icon), color);
+        var box = new RectangleF(center.X - width / 2f, center.Y - h / 2f, width, h);
+        if (Blocked(box))
+            return;
+        Graphics.DrawImage(CustomIconsName, box, GetSpriteUV(icon), color);
     }
 
     #endregion
@@ -370,7 +377,7 @@ public partial class ExileMapsCore
             top = Math.Min(top, rowTop);
         } else if (node.IsVisible && NodeHasGameContentIcon(node)) {
             try {
-                var host = node.MapNode?.Element?.GetChildAtIndex(0)?.GetChildAtIndex(0);
+                var host = IconHost(node.MapNode?.Element);
                 if (host != null) {
                     var r = host.GetClientRect();
                     if (r.Width > 0 && r.Height > 0)
@@ -727,6 +734,8 @@ public partial class ExileMapsCore
             for (int i = 0; i < icons.Count; i++) {
                 float x = startX + i * (size + spacing);
                 var iconRect = new RectangleF(x, centerY - size / 2f, size, size);
+                if (Blocked(iconRect))
+                    continue;
                 Graphics.DrawImage(icons[i].file, iconRect, fullUV, icons[i].tint);
                 contentIconRects.Add((iconRect, icons[i].content));
             }
@@ -876,9 +885,10 @@ public partial class ExileMapsCore
             float zoom = NodeZoom(cachedNode, nodeCurrentPosition);
             float size = Settings.Graphics.IconSize * zoom;
             var rect = BiomeSlotRect(cachedNode, nodeCurrentPosition, size, zoom);
-            Graphics.DrawImage(bestFile, rect, new RectangleF(0, 0, 1, 1), Color.White);
-
             biomeIconRectByCoord[cachedNode.Coordinates] = rect;
+            if (Blocked(rect))
+                return;
+            Graphics.DrawImage(bestFile, rect, new RectangleF(0, 0, 1, 1), Color.White);
             contentIconRects.Add((rect, bestName));
         } catch (Exception e) {
             LogError("Error drawing biome icon: " + e.Message);
@@ -994,7 +1004,7 @@ public partial class ExileMapsCore
 
     private void DrawCenteredTextWithBackground(string text, Vector2 position, Color color, Color backgroundColor, bool center = false, int xPadding = 0, int yPadding = 0)
     {
-        if (!IsOnScreen(position))
+        if (!cachedScreenRect.Contains(position))
             return;
 
         var boxSize = Graphics.MeasureText(text);
@@ -1005,6 +1015,9 @@ public partial class ExileMapsCore
             position = position - new Vector2(boxSize.X / 2, boxSize.Y / 2);
         position = new Vector2(MathF.Round(position.X), MathF.Round(position.Y));
 
+        if (Blocked(new RectangleF(position.X, position.Y, boxSize.X, boxSize.Y)))
+            return;
+
         Graphics.DrawBox(position, boxSize + position, backgroundColor, 5.0f);
 
         position += new Vector2(xPadding / 2, yPadding / 2);
@@ -1014,7 +1027,7 @@ public partial class ExileMapsCore
 
     private void DrawCenteredTextWithBorder(string text, Vector2 position, Color color, Color backgroundColor, Color borderColor, int xPadding, int yPadding)
     {
-        if (!IsOnScreen(position))
+        if (!cachedScreenRect.Contains(position))
             return;
 
         var boxSize = Graphics.MeasureText(text) + new Vector2(xPadding, yPadding);
@@ -1028,13 +1041,16 @@ public partial class ExileMapsCore
 
     private void DrawStyledLabel(string text, Vector2 position, LabelStyle style)
     {
-        if (string.IsNullOrEmpty(text) || !IsOnScreen(position))
+        if (string.IsNullOrEmpty(text) || !cachedScreenRect.Contains(position))
             return;
 
         var t = style.Text;
         var boxSize = MeasureCached(text, t.Scale) + new Vector2(10, 4);
         var topLeft = position - new Vector2(boxSize.X / 2, boxSize.Y / 2);
         topLeft = new Vector2(MathF.Round(topLeft.X), MathF.Round(topLeft.Y));
+
+        if (Blocked(new RectangleF(topLeft.X, topLeft.Y, boxSize.X, boxSize.Y)))
+            return;
 
         using (Graphics.SetTextScale(t.Scale)) {
             if (t.BgEnabled) {

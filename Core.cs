@@ -15,6 +15,7 @@ using ExileCore2.Shared.Nodes;
 using ImGuiNET;
 using GameOffsets2.Native;
 using RectangleF = ExileCore2.Shared.RectangleF;
+using Element = ExileCore2.PoEMemory.Element;
 using ExileMaps.Classes;
 
 namespace ExileMaps;
@@ -204,6 +205,7 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
             cachedSearchBox = null;
             maxNodeZoomMagnification = 0f;
             rumorPanelMemo.Clear();
+            ResetExclusions();
             return;
         }
 
@@ -486,8 +488,8 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
     {
         var project = frameWorldToScreen;
         if (project != null && x.HasWorldPos)
-            return IsOnScreen(project(x.WorldPos));
-        try { return IsOnScreen(x.MapNode.Element.GetClientRectCache.Center); }
+            return cachedScreenRect.Contains(project(x.WorldPos));
+        try { return cachedScreenRect.Contains(x.MapNode.Element.GetClientRectCache.Center); }
         catch { return false; }
     }
 
@@ -505,7 +507,7 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
                 try { center = x.MapNode.Element.GetClientRectCache.Center; }
                 catch { continue; }
             }
-            if (!IsOnScreen(center))
+            if (!cachedScreenRect.Contains(center))
                 continue;
 
             lastOnScreen.Add(x);
@@ -687,65 +689,55 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
         return bar < 0 ? textureNameRaw : textureNameRaw[..bar];
     }
 
-    private const string TooltipTexturePrefix = "Art/Textures/Interface/2D/2DArt/UIImages/InGame/AtlasScreen/";
-    private static bool IsTooltipTexture(string textureName) =>
-        textureName != null && textureName.StartsWith(TooltipTexturePrefix) && textureName.Contains("Popup");
+    #region Exclusions
 
-    private static readonly HashSet<string> ExcludeTextureNames = new(StringComparer.OrdinalIgnoreCase)
+    private const int ExcludeScanMs = 250;
+    private const int ExcludeErrorLogMs = 5000;
+    private const int HoverTipHoldMs = 200;
+    private const int HoverPollMs = 50;
+    private const float QuestCornerPad = 20f;
+    private const float HudClusterGap = 40f;
+    private const float HudStatuePad = 80f;
+    private const string QuestPanelTexture = "QuestMapBaseCollapsed.dds";
+    private const string ArmyPanelTexture = "CompositionBg.dds";
+    private const string PopupFrameTexture = "PopupFrameBgTile1.dds";
+    private const string DialogTexture = "NPCDialogueStyles.dat";
+    private const float DialogFramePad = 0.02f;
+    private const float DialogPlaqueHalfWidth = 0.2f;
+    private const float DialogPlaqueHeight = 0.11f;
+    private const float DialogPortraitWidth = 0.32f;
+    private const float DialogPortraitHeight = 0.34f;
+
+    private static readonly HashSet<string> ExcludeTextures = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Art/Textures/Interface/2D/2DArt/UIImages/InGame/WorldMap/WorldmapTitleBar.dds",
-        "Art/Textures/Interface/2D/2DArt/UIImages/Common/AtlasSearchBg.dds",
-        "Art/Textures/Interface/2D/2DArt/UIImages/InGame/MapPinsWindow/MapPinLegendBG.dds",
-        "Art/Textures/Interface/2D/2DArt/UIImages/InGame/MapLegend/LegendBg.dds",
-        "Art/Textures/Interface/2D/2DArt/UIImages/InGame/AtlasScreen/KeystonesUI/MainBgExpanded.dds",
-        "Art/Textures/Interface/2D/2DArt/UIImages/InGame/WorldMap/MapButtonsBgMiddle.dds",
-        "Art/Textures/Interface/2D/2DArt/UIImages/InGame/QuestMap/QuestMapBase.dds",
+        "WorldmapTitleBar.dds", "AtlasSearchBg.dds", "MapPinButtonBacking.dds", "MapPinLegendBG.dds", "LegendBg.dds", "MapButtonsBgMiddle.dds", "QuestMapBase.dds", "ResourcesBg.dds", "MainBgExpanded.dds",
     };
 
-    private static readonly HashSet<string> ExcludeTextureSubtrees = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> ExcludeWithChildrenTextures = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Art/Textures/Interface/2D/2DArt/UIImages/InGame/AtlasScreen/KeystonesUI/MainBgCollapsed.dds",
+        "MainBgCollapsed.dds", "WorldMapInfoBg.dds",
     };
 
-    private void AddExcludeRectsByTexture(ExileCore2.PoEMemory.Element element, int depth, List<RectangleF> target)
+    private sealed class AtlasPopup
     {
-        if (element == null || depth > 8 || !element.IsVisibleLocal)
-            return;
-
-        string texture = TexturePath(element.TextureNameRaw);
-        if (texture != null)
-        {
-            if (ExcludeTextureSubtrees.Contains(texture))
-            {
-                AddSubtreeRects(element, 0, target);
-                return;
-            }
-
-            if (ExcludeTextureNames.Contains(texture))
-                target.Add(element.GetClientRect());
-        }
-
-        foreach (var child in element.Children)
-            AddExcludeRectsByTexture(child, depth + 1, target);
+        public Element El;
+        public bool Visible;
+        public RectangleF Box;
     }
 
-    private void AddSubtreeRects(ExileCore2.PoEMemory.Element element, int depth, List<RectangleF> target)
-    {
-        if (element == null || depth > 12 || !element.IsVisible)
-            return;
-
-        RectangleF rect = element.GetClientRect();
-        if (rect.Width > 0 && rect.Height > 0)
-            target.Add(rect);
-
-        foreach (var child in element.Children)
-            AddSubtreeRects(child, depth + 1, target);
-    }
-
-    private const int ChromeScanInterval = 10;
-    private readonly List<RectangleF> cachedChromeRects = [];
-
-    #region Screen Bounds
+    private readonly List<RectangleF> staticExcludes = [];
+    private readonly List<RectangleF> popupExcludes = [];
+    private readonly List<AtlasPopup> popups = [];
+    private readonly Dictionary<long, string> textureNames = [];
+    private readonly List<RectangleF> hudParts = [];
+    private readonly List<RectangleF> hudClusters = [];
+    private static readonly Comparison<RectangleF> ByLeft = (a, b) => a.X.CompareTo(b.X);
+    private List<RectangleF> activeExcludes;
+    private long nextExcludeScan;
+    private long nextHoverPoll;
+    private long nextExcludeErrorMs;
+    private RectangleF hoverTipRect;
+    private long hoverTipSeenMs = long.MinValue / 2;
 
     private void UpdateScreenBounds()
     {
@@ -763,43 +755,15 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
 
             cachedScreenRect = new RectangleF(left, 0, right - left, size.Y);
 
-            if (TickCount % ChromeScanInterval == 0 || cachedChromeRects.Count == 0) {
-                cachedChromeRects.Clear();
-                AddExcludeRectsByTexture(UI.WorldMap, 0, cachedChromeRects);
-            }
-
-            cachedExcludeRects.Clear();
-
-            mapTooltipVisible = false;
-            foreach (var tooltip in UI.WorldMap.Children) {
-                if (tooltip == null || !tooltip.IsVisibleLocal)
-                    continue;
-                if (!IsTooltipTexture(tooltip.TextureNameRaw))
-                    continue;
-
-                RectangleF mapTooltip = tooltip.GetClientRect();
-                mapTooltip.Inflate(mapTooltip.Width * 0.1f, mapTooltip.Height * 0.1f);
-                cachedExcludeRects.Add(mapTooltip);
-                mapTooltipVisible = true;
-            }
+            RefreshExcludes(size.X);
+            mapTooltipVisible = popupExcludes.Count > 0;
 
             ScanExpeditionButtons();
-            if (frameLogbookPopup != null)
+            if (frameLogbookPopup != null && TryRect(frameLogbookPopup, out var logbook))
             {
-                RectangleF lb = frameLogbookPopup.GetClientRect();
-                if (lb.Width > 0 && lb.Height > 0)
-                {
-                    cachedExcludeRects.Add(lb);
-                    mapTooltipVisible = true;
-                }
+                cachedExcludeRects.Add(logbook);
+                mapTooltipVisible = true;
             }
-
-            cachedExcludeRects.AddRange(cachedChromeRects);
-
-            AddExcludeRect(UI.GameUI?.LifeOrb);
-            AddExcludeRect(UI.GameUI?.ManaOrb);
-            AddExcludeRect(UI.GameUI?.FlaskPanel?.Parent);
-            AddExcludeRect(UI.SkillBar?.Parent);
 
             LayoutExpeditions();
         } catch (Exception e) {
@@ -807,11 +771,283 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
         }
     }
 
-    private void AddExcludeRect(ExileCore2.PoEMemory.Element element)
+    private void ResetExclusions()
     {
-        if (element == null || !element.IsVisible)
+        cachedExcludeRects.Clear();
+        staticExcludes.Clear();
+        popupExcludes.Clear();
+        popups.Clear();
+        textureNames.Clear();
+        mapTooltipVisible = false;
+        nextExcludeScan = 0;
+        nextHoverPoll = 0;
+        hoverTipSeenMs = long.MinValue / 2;
+    }
+
+    private void RefreshExcludes(float windowWidth)
+    {
+        long now = Environment.TickCount64;
+        if (now >= nextExcludeScan)
+        {
+            nextExcludeScan = now + ExcludeScanMs;
+            try
+            {
+                cachedExcludeRects.Clear();
+                popups.Clear();
+                CollectChromeZones(UI.WorldMap, 0, windowWidth, AtlasPanel.Address);
+                AddHudCorner(UI.GameUI?.FlaskPanel?.Parent, windowWidth);
+                AddHudCorner(UI.SkillBar?.Parent, windowWidth);
+                AddExclude(UI.OpenLeftPanel);
+                AddExclude(UI.OpenRightPanel);
+                AddPopupWindows(UI);
+                var gameUi = UI.GameUI;
+                if (gameUi?.ChildCount > 0)
+                    AddExclude(gameUi.Children[0]);
+                foreach (var child in UI.WorldMap.Children)
+                    if (child != null && TextureFile(child).Contains("Popup", StringComparison.OrdinalIgnoreCase))
+                        popups.Add(new AtlasPopup { El = child });
+                foreach (var popup in popups)
+                    UpdatePopup(popup, popup.El.IsVisibleLocal);
+                staticExcludes.Clear();
+                staticExcludes.AddRange(cachedExcludeRects);
+                nextHoverPoll = 0;
+            }
+            catch (Exception e)
+            {
+                LogExcludeError(e, now);
+            }
+        }
+
+        cachedExcludeRects.Clear();
+        cachedExcludeRects.AddRange(staticExcludes);
+        if (now >= nextHoverPoll)
+        {
+            nextHoverPoll = now + HoverPollMs;
+            try
+            {
+                var tip = GameController.Game.IngameState.UIHoverElement?.Tooltip;
+                if (tip is { IsVisibleLocal: true } && TryRect(tip, out var r))
+                {
+                    hoverTipRect = r;
+                    hoverTipSeenMs = now;
+                }
+                popupExcludes.Clear();
+                foreach (var popup in popups)
+                {
+                    bool visible = popup.El.IsVisibleLocal;
+                    if (visible != popup.Visible)
+                        UpdatePopup(popup, visible);
+                    if (visible && popup.Box.Width > 0 && popup.Box.Height > 0)
+                        popupExcludes.Add(popup.Box);
+                }
+            }
+            catch (Exception e)
+            {
+                LogExcludeError(e, now);
+            }
+        }
+        cachedExcludeRects.AddRange(popupExcludes);
+        if (now - hoverTipSeenMs < HoverTipHoldMs)
+            cachedExcludeRects.Add(hoverTipRect);
+    }
+
+    private void LogExcludeError(Exception e, long now)
+    {
+        if (now < nextExcludeErrorMs)
             return;
-        cachedExcludeRects.Add(element.GetClientRect());
+        nextExcludeErrorMs = now + ExcludeErrorLogMs;
+        LogError($"ExileMaps excludes: {e.Message}");
+    }
+
+    private void CollectChromeZones(Element parent, int depth, float windowWidth, long skip)
+    {
+        if (parent == null || depth > 2)
+            return;
+        foreach (var child in parent.Children)
+        {
+            if (child?.Address == skip)
+                continue;
+            if (child is not { IsVisibleLocal: true })
+                continue;
+            var tex = TextureFile(child);
+            if (ExcludeTextures.Contains(tex))
+                AddExclude(child);
+            else if (ExcludeWithChildrenTextures.Contains(tex))
+            {
+                AddExclude(child);
+                foreach (var c in child.Children)
+                    if (c is { IsVisibleLocal: true })
+                        AddExclude(c);
+            }
+            else if (tex.Equals(QuestPanelTexture, StringComparison.OrdinalIgnoreCase))
+                AddQuestCorner(parent, windowWidth);
+            else if (tex.Equals(ArmyPanelTexture, StringComparison.OrdinalIgnoreCase))
+                AddExclude(parent);
+            else if (tex.Equals(PopupFrameTexture, StringComparison.OrdinalIgnoreCase))
+                AddWindow(child);
+            else if (tex.Equals(DialogTexture, StringComparison.OrdinalIgnoreCase))
+                AddDialog(child);
+            CollectChromeZones(child, depth + 1, windowWidth, skip);
+        }
+    }
+
+    private void AddQuestCorner(Element panel, float windowWidth)
+    {
+        float left = float.MaxValue, bottom = 0;
+        foreach (var c in panel.Children)
+        {
+            if (c is not { IsVisibleLocal: true })
+                continue;
+            var r = c.GetClientRect();
+            if (r.Width <= 0 || r.Width > 300 || r.Y > 120 || r.X >= windowWidth)
+                continue;
+            left = Math.Min(left, r.X);
+            bottom = Math.Max(bottom, r.Y + r.Height);
+        }
+        if (left < windowWidth)
+            cachedExcludeRects.Add(new RectangleF(left - 10, 0, windowWidth - left + 10, bottom + QuestCornerPad));
+    }
+
+    private void AddWindow(Element el)
+    {
+        if (!TryRect(el, out var box))
+            return;
+        UnionChildren(el, 0, ref box);
+        cachedExcludeRects.Add(box);
+    }
+
+    private void AddPopupWindows(Element ui)
+    {
+        foreach (var child in ui.Children)
+            if (child is { IsVisibleLocal: true, ChildCount: > 0 } && child.Children[0] is { IsVisibleLocal: true } frame && TextureFile(frame).Equals(PopupFrameTexture, StringComparison.OrdinalIgnoreCase))
+                AddWindow(frame);
+    }
+
+    private void AddDialog(Element el)
+    {
+        if (!TryRect(el, out var r))
+            return;
+        float w = r.Width, pad = w * DialogFramePad, plaque = w * DialogPlaqueHeight, portrait = w * DialogPortraitHeight;
+        cachedExcludeRects.Add(new RectangleF(r.X, r.Y - pad, w, r.Height + pad * 2));
+        cachedExcludeRects.Add(new RectangleF(r.X + w * (0.5f - DialogPlaqueHalfWidth), r.Y - plaque, w * DialogPlaqueHalfWidth * 2, plaque));
+        cachedExcludeRects.Add(new RectangleF(r.X + w - w * DialogPortraitWidth, r.Y - portrait, w * DialogPortraitWidth, portrait));
+    }
+
+    private static void UpdatePopup(AtlasPopup popup, bool visible)
+    {
+        popup.Visible = visible;
+        popup.Box = default;
+        if (!visible)
+            return;
+        RectangleF box = popup.El.GetClientRect();
+        UnionChildren(popup.El, 0, ref box);
+        popup.Box = box;
+    }
+
+    private static void UnionChildren(Element el, int depth, ref RectangleF box)
+    {
+        if (depth > 1)
+            return;
+        foreach (var c in el.Children)
+        {
+            if (c is not { IsVisibleLocal: true })
+                continue;
+            if (TryRect(c, out var r))
+                box = RectangleF.Union(box, r);
+            UnionChildren(c, depth + 1, ref box);
+        }
+    }
+
+    private void AddHudCorner(Element root, float windowWidth)
+    {
+        if (root is not { IsVisibleLocal: true })
+            return;
+        var rr = root.GetClientRect();
+        float rootArea = rr.Width * rr.Height, bottom = rr.Y + rr.Height;
+        bool leftSide = rr.X + rr.Width / 2 < windowWidth / 2;
+        var parts = hudParts;
+        parts.Clear();
+        foreach (var c in root.Children)
+        {
+            if (c is not { IsVisibleLocal: true })
+                continue;
+            if (!TryRect(c, out var r) || r.Width * r.Height >= rootArea * 0.5f)
+                continue;
+            if (r.Width > 200 && MathF.Abs(r.Width - r.Height) < 2)
+            {
+                float left = leftSide ? 0 : r.X, right = leftSide ? r.X + r.Width : windowWidth;
+                cachedExcludeRects.Add(new RectangleF(left, r.Y, right - left, bottom - r.Y));
+                continue;
+            }
+            parts.Add(r);
+        }
+        if (parts.Count == 0)
+            return;
+
+        parts.Sort(ByLeft);
+        var clusters = hudClusters;
+        clusters.Clear();
+        var cur = parts[0];
+        for (int i = 1; i < parts.Count; i++)
+        {
+            if (parts[i].X <= cur.X + cur.Width + HudClusterGap)
+                cur = RectangleF.Union(cur, parts[i]);
+            else
+            {
+                clusters.Add(cur);
+                cur = parts[i];
+            }
+        }
+        clusters.Add(cur);
+
+        int main = 0;
+        for (int i = 1; i < clusters.Count; i++)
+            if (clusters[i].Width > clusters[main].Width)
+                main = i;
+        for (int i = 0; i < clusters.Count; i++)
+        {
+            var c = clusters[i];
+            float x0 = c.X, x1 = c.X + c.Width;
+            if (i == main)
+            {
+                if (leftSide) x1 += HudStatuePad;
+                else x0 -= HudStatuePad;
+            }
+            cachedExcludeRects.Add(new RectangleF(x0, c.Y, x1 - x0, bottom - c.Y));
+        }
+    }
+
+    private void AddExclude(Element el)
+    {
+        if (el is not { IsVisibleLocal: true })
+            return;
+        if (TryRect(el, out var r) && r.X + r.Width > 0)
+            cachedExcludeRects.Add(r);
+    }
+
+    private static bool TryRect(Element el, out RectangleF rect)
+    {
+        rect = el.GetClientRect();
+        return rect.Width > 0 && rect.Height > 0;
+    }
+
+    private string TextureFile(Element el)
+    {
+        if (textureNames.TryGetValue(el.Address, out var cached))
+            return cached;
+        var path = TexturePath(el.TextureNameRaw);
+        string file = string.IsNullOrEmpty(path) ? "" : path[(path.LastIndexOf('/') + 1)..];
+        if (file.Length > 0)
+            textureNames[el.Address] = file;
+        return file;
+    }
+
+    private bool Blocked(RectangleF box)
+    {
+        foreach (var r in activeExcludes ?? cachedExcludeRects)
+            if (r.Intersects(box))
+                return true;
+        return false;
     }
 
     private bool IsOnScreen(Vector2 position)
@@ -1058,7 +1294,7 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
         float radius = spacing * Settings.Search.HighlightSize;
 
         foreach (var (node, rect) in nodePositions) {
-            if (!searchHighlight.Contains(node.Coordinates)) continue;
+            if (!searchHighlight.Contains(node.Coordinates) || Blocked(rect)) continue;
 
             var d3d = radius > 0f ? node.MapNode?.Description3D : null;
             if (d3d != null) {
@@ -1098,7 +1334,7 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
         float radius = spacing * 0.42f;
 
         foreach (var (node, rect) in nodePositions) {
-            if (!ritualPlanSteps.TryGetValue(node.Coordinates, out int step)) continue;
+            if (!ritualPlanSteps.TryGetValue(node.Coordinates, out int step) || Blocked(rect)) continue;
 
             bool isNext = step == 0;
             Color c = isNext ? next : later;

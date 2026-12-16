@@ -714,9 +714,7 @@ public partial class ExileMapsCore
                 try
                 {
                     var el = n.MapNode?.Element;
-                    IEnumerable<ExileCore2.PoEMemory.Elements.AtlasElements.AtlasPanelNodeChild> kids =
-                        AtlasChildrenProp?.GetValue(el) as IEnumerable<ExileCore2.PoEMemory.Elements.AtlasElements.AtlasPanelNodeChild>;
-                    if (kids == null || !kids.Any()) kids = el.GetChildrenAs<ExileCore2.PoEMemory.Elements.AtlasElements.AtlasPanelNodeChild>();
+                    var kids = IconHost(el)?.GetChildrenAs<ExileCore2.PoEMemory.Elements.AtlasElements.AtlasPanelNodeChild>();
                     ch = string.Join(";", kids.Select(k => string.Join("|",
                         ExSafe(() => k.TextureName), ExSafe(() => k.AtlasItemTexture), ExSafe(() => k.DisplayName),
                         ExSafe(() => k.Description), ExSafe(() => k.IsVisibleLocal.ToString()))));
