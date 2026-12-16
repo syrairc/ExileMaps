@@ -587,7 +587,6 @@ public partial class ExileMapsCore
             bool ssm = s.ShowStartMarker;
             if (ImGui.Checkbox("Bobbing arrow over the start map when it is on screen", ref ssm)) s.ShowStartMarker = ssm;
             s.ArrowColorArgb = DrawProgressColorPicker("Arrow color", s.ArrowColorArgb);
-            ImGui.TextDisabled("Arrow status: " + progressArrowDbg);
             ImGui.Unindent();
         }
 
@@ -630,7 +629,6 @@ public partial class ExileMapsCore
         {
             ImGui.TextDisabled("No reachable maps with an atlas point (open the atlas and wait for it to load).");
             DrawProgressOverrides(s);
-            DrawProgressLastTip();
             return;
         }
 
@@ -677,7 +675,6 @@ public partial class ExileMapsCore
 
         ImGui.TextDisabled("Optional: hovering a node teaches the plugin its star count / Waystone tier. Detection itself needs no hovering.");
         DrawProgressOverrides(s);
-        DrawProgressLastTip();
     }
 
     private static string ExSafe(Func<string> f) { try { return (f() ?? "").Replace('\t', ' ').Replace('\n', ' '); } catch { return "?"; } }
@@ -744,8 +741,9 @@ public partial class ExileMapsCore
         catch (Exception e) { return "Export failed: " + e.Message; }
     }
 
-    private void DrawProgressLastTip()
+    private void DrawProgressDebug()
     {
+        ImGui.TextDisabled("Arrow status: " + progressArrowDbg);
         if (ImGui.Button("Export all nodes (debug)")) progressExportResult = ExportAllNodes();
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Writes debug/all_nodes.tsv with every node's passive id, stats and flags. No hovering needed.");
         if (progressExportResult.Length > 0) ImGui.TextDisabled(progressExportResult);

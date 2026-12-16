@@ -1335,6 +1335,9 @@ public partial class ExileMapsCore
             }, 0);
         }
 
+        if (Controls.Category("Atlas Progress"))
+            DrawProgressDebug();
+
         if (Controls.Category("Rescrape Game Data"))
         {
             if (ImGui.Button("Rescrape map data"))     { UpdateMapData();     RebuildWeightEditorIds(); }
