@@ -55,8 +55,8 @@ public partial class ExileMapsCore
                     LogError($"ExileMaps hacks: {hackPatcher.LastError}");
             }
 
-            var every = Math.Max(1, Settings.Hacks.VerifyEveryFrames);
-            if (hackVerifyTick++ % every == 0)
+            var every = Settings.Hacks.VerifyEveryFrames;
+            if (every > 0 && hackVerifyTick++ % every == 0)
                 hackPatcher.Verify(PatchId.BlockCrashLog);
             hackPatcher.Set(PatchId.BlockCrashLog, true);
 
@@ -607,7 +607,9 @@ internal sealed class PatchSite
     public byte[] From { get; init; }
     public byte[] To { get; init; }
 
-    public long ReferenceAddress { get; init; }
+    public float Expect { get; init; }
+    public int MaskFrom { get; init; }
+    public int MaskLen { get; init; }
 
     public string Note { get; init; }
 
@@ -638,108 +640,109 @@ internal sealed class Patcher : IDisposable
             Signature = "83 B8 ?? ?? ?? ?? 23 75 08 48 8B CB E8 ?? ?? ?? ??",
             SigOffset = 12,
             Length = 5,
-            ReferenceAddress = 0x140B99891L,
-            Note = "call that builds the fog material, in WorldMapEndgamePage_FrameMove",
+            Note = "call that builds the fog material",
         },
 
         new()
         {
             Id = PatchId.ForceAtlasFog,
             Kind = PatchKind.Replace,
-            Signature = "C7 45 60 FF FF 7F FF 49 8B 5E 50 E8 ?? ?? ?? ?? 48 8B 48 08 48 8B 83 ?? ?? ?? ??",
+            Signature = "C7 45 94 FF FF 7F FF 49 8B 5E 50 E8 ?? ?? ?? ?? 48 8B 48 08 48 8B 83 ?? ?? ?? ??",
             SigOffset = 23,
             Length = 4,
-            From = new byte[] { 0x18, 0x1C, 0x00, 0x00 },
-            To = new byte[] { 0x20, 0x1C, 0x00, 0x00 },
-            ReferenceAddress = 0x140B9A836L,
-            Note = "reveal-circle branch of WorldMapFowShape_SetupMaterial, repointed from the "
-                 + "WorldMap FoW Reveal C object at page+0x1C18 to WorldMap FoW Hide Sq at page+0x1C20, "
-                 + "so every reveal shape paints fog instead of clearing it",
+            From = new byte[] { 0x90, 0x19, 0x00, 0x00 },
+            To = new byte[] { 0x98, 0x19, 0x00, 0x00 },
+            Note = "reveal circle shape repointed to the hide square",
         },
 
         new()
         {
             Id = PatchId.UnlockAtlasZoomOut,
             Kind = PatchKind.RetargetFloat,
-            Signature = "F3 0F 5C C8 F3 0F 11 4C 24 ?? 75 ?? F3 0F 10 05 ?? ?? ?? ?? 48 8D 54 24 ?? 0F 2F C8",
-            SigOffset = 12,
-            Length = 8,
-            Slot = 0,
-            ReferenceAddress = 0x140BA9467L,
-            Note = "wheel handler floor, the one that actually binds",
-        },
-        new()
-        {
-            Id = PatchId.UnlockAtlasZoomOut,
-            Kind = PatchKind.RetargetFloat,
-            Signature = "48 8B 4A 08 0F 28 C8 80 B9 ?? ?? ?? ?? 0A 75 ?? F3 0F 10 05 ?? ?? ?? ??",
-            SigOffset = 16,
-            Length = 8,
-            Slot = 1,
-            ReferenceAddress = 0x140BEE321L,
-            Note = "ZoomStepCmd floor, a cmov not a maxss, so NOPing it would pin the scale instead",
-        },
-        new()
-        {
-            Id = PatchId.UnlockAtlasZoomOut,
-            Kind = PatchKind.Nop,
-            Signature = "0F 28 C8 F3 0F 5F F1 F3 0F 5D F0 48 89 AC 24",
-            SigOffset = 3,
-            Length = 4,
-            ReferenceAddress = 0x140BB374CL,
-            Note = "ZoomAtCursor maxss, redundant re-clamp",
-        },
-        new()
-        {
-            Id = PatchId.UnlockAtlasZoomOut,
-            Kind = PatchKind.Nop,
-            Signature = "0F 28 C8 F3 0F 5F F1 F3 0F 5D F0 0F 28 DE",
-            SigOffset = 3,
-            Length = 4,
-            ReferenceAddress = 0x140BA9E55L,
-            Note = "TravelToNode maxss, redundant re-clamp",
-        },
-
-        new()
-        {
-            Id = PatchId.UnlockAtlasZoomIn,
-            Kind = PatchKind.RetargetFloat,
-            Signature = "F3 0F 10 15 ?? ?? ?? ?? F3 0F 10 0A 41 B1 01 4D 8B 43 ?? F3 0F 5D CA",
+            Signature = "F3 0F 10 05 ?? ?? ?? ?? EB 05 E8 ?? ?? ?? ?? F3 0F 59 C2 4C 8D 4C 24 ?? 48 8D 44 24 ?? 0F 2F C8",
             SigOffset = 0,
             Length = 8,
+            Slot = 0,
+            Expect = 0.85f,
+            Note = "wheel floor",
+        },
+        new()
+        {
+            Id = PatchId.UnlockAtlasZoomOut,
+            Kind = PatchKind.RetargetFloat,
+            Signature = "F3 0F 10 05 ?? ?? ?? ?? EB 09 E8 ?? ?? ?? ?? 49 8B 49 08 41 0F 2F 02",
+            SigOffset = 0,
+            Length = 8,
+            Slot = 1,
+            Expect = 0.85f,
+            Note = "step floor",
+        },
+        new()
+        {
+            Id = PatchId.UnlockAtlasZoomOut,
+            Kind = PatchKind.Nop,
+            Signature = "F3 0F 5F F0 F3 0F 5D F1 48 8B AF ?? ?? ?? ?? 45 33 C9",
+            SigOffset = 0,
+            Length = 4,
+            MaskFrom = 0,
+            MaskLen = 8,
+            Note = "cursor zoom max re-clamp",
+        },
+        new()
+        {
+            Id = PatchId.UnlockAtlasZoomOut,
+            Kind = PatchKind.Nop,
+            Signature = "F3 0F 5F F0 F3 0F 5D F1 0F 28 DE F3 0F 10 BD",
+            SigOffset = 0,
+            Length = 4,
+            MaskFrom = 0,
+            MaskLen = 8,
+            Note = "travel zoom max re-clamp",
+        },
+
+        new()
+        {
+            Id = PatchId.UnlockAtlasZoomIn,
+            Kind = PatchKind.RetargetFloat,
+            Signature = "41 80 BA ?? ?? 00 00 0A 75 0A F3 0F 10 05 ?? ?? ?? ?? EB 08",
+            SigOffset = 10,
+            Length = 8,
             Slot = 2,
-            ReferenceAddress = 0x140BA94D2L,
-            Note = "wheel handler ceiling load, retargeted so the clamp stays and we own its value",
+            Expect = 1.25f,
+            Note = "wheel ceiling",
+        },
+        new()
+        {
+            Id = PatchId.UnlockAtlasZoomIn,
+            Kind = PatchKind.RetargetFloat,
+            Signature = "80 B9 ?? ?? 00 00 0A 75 0A F3 0F 10 0D ?? ?? ?? ?? EB 08 E8",
+            SigOffset = 9,
+            Length = 8,
+            Slot = 3,
+            Expect = 1.25f,
+            Note = "step ceiling",
         },
         new()
         {
             Id = PatchId.UnlockAtlasZoomIn,
             Kind = PatchKind.Nop,
-            Signature = "0F 28 C8 F3 0F 5F F1 F3 0F 5D F0 48 89 AC 24",
-            SigOffset = 7,
+            Signature = "F3 0F 5F F0 F3 0F 5D F1 48 8B AF ?? ?? ?? ?? 45 33 C9",
+            SigOffset = 4,
             Length = 4,
-            ReferenceAddress = 0x140BB3750L,
-            Note = "ZoomAtCursor minss, redundant re-clamp",
+            MaskFrom = 0,
+            MaskLen = 8,
+            Note = "cursor zoom min re-clamp",
         },
         new()
         {
             Id = PatchId.UnlockAtlasZoomIn,
             Kind = PatchKind.Nop,
-            Signature = "0F 28 C8 F3 0F 5F F1 F3 0F 5D F0 0F 28 DE",
-            SigOffset = 7,
+            Signature = "F3 0F 5F F0 F3 0F 5D F1 0F 28 DE F3 0F 10 BD",
+            SigOffset = 4,
             Length = 4,
-            ReferenceAddress = 0x140BA9E59L,
-            Note = "TravelToNode minss, redundant re-clamp",
-        },
-        new()
-        {
-            Id = PatchId.UnlockAtlasZoomIn,
-            Kind = PatchKind.Nop,
-            Signature = "41 0F 2F 00 48 8D 44 24 ?? F3 0F 11 44 24 ?? 49 0F 46 C0 F3 0F 10 18 F3 0F 5D D9",
-            SigOffset = 23,
-            Length = 4,
-            ReferenceAddress = 0x140BEE367L,
-            Note = "ZoomStepCmd ceiling",
+            MaskFrom = 0,
+            MaskLen = 8,
+            Note = "travel zoom min re-clamp",
         },
 
         new()
@@ -749,10 +752,7 @@ internal sealed class Patcher : IDisposable
             Anchor = "PoE-%ld-%ld.dmp",
             Length = 15,
             Guard = new byte[] { 0x48, 0x89, 0x5C, 0x24, 0x18, 0x44, 0x88, 0x4C, 0x24, 0x20, 0x48, 0x89, 0x54, 0x24, 0x10 },
-            ReferenceAddress = 0x142125240L,
-            Note = "crash reporter, found from the dump filename literal. blocks the lot: the "
-                 + "account-tagged .dmp.txt, the session log copy, the .poecap packet capture, the "
-                 + "minidump, the Config.ini upload, and the reporter process it would spawn",
+            Note = "crash reporter, found from the dump filename literal. blocks the dump text, session log copy, packet capture, minidump, Config.ini upload and the reporter process",
         },
     };
 
@@ -904,7 +904,8 @@ internal sealed class Patcher : IDisposable
 
             if (rva == 0 && site.Kind == PatchKind.Nop)
             {
-                var already = image.ResolveSignature(site.Signature, site.SigOffset, site.Length, out _);
+                var masked = site.MaskLen > 0;
+                var already = image.ResolveSignature(site.Signature, masked ? site.MaskFrom : site.SigOffset, masked ? site.MaskLen : site.Length, out _, masked ? site.Length : 0);
                 if (already != 0) { rva = already; site.Preexisting = true; why = null; }
             }
 
@@ -928,6 +929,8 @@ internal sealed class Patcher : IDisposable
                 site.Patched = new byte[site.Length];
                 for (var i = 0; i < site.Length; i++) site.Patched[i] = 0x90;
 
+                if (site.Preexisting && Same(original, PatternWindow(site))) site.Preexisting = false;
+
                 if (!site.Preexisting) { site.Original = original; return null; }
 
                 if (!Same(original, site.Patched))
@@ -948,6 +951,8 @@ internal sealed class Patcher : IDisposable
                 var stock = Read(new IntPtr(next + BitConverter.ToInt32(original, 4)), 4);
                 if (stock == null) return "could not read the stock constant";
                 site.Stock = BitConverter.ToSingle(stock, 0);
+                if (!(Math.Abs(site.Stock - site.Expect) <= 0.001f))
+                    return $"loads {site.Stock}, expected {site.Expect} - already redirected by another plugin, or the game changed";
 
                 var disp = _scratch.ToInt64() + site.Slot * 4 - next;
                 if (disp > int.MaxValue || disp < int.MinValue) return "scratch page is out of rip relative range";
@@ -1052,7 +1057,21 @@ internal sealed class Patcher : IDisposable
 
         foreach (var site in Table)
         {
-            if (site.Id != id || site.Original == null) continue;
+            if (site.Id != id) continue;
+
+            if (site.Original == null)
+            {
+                if (site.Patched == null) continue;
+
+                var bytes = Read(site.Address, site.Patched.Length);
+                if (bytes != null && !Same(bytes, site.Patched))
+                {
+                    site.IsPatched = false;
+                    site.Usable = false;
+                }
+
+                continue;
+            }
 
             var live = Read(site.Address, site.Original.Length);
             if (live == null) continue;
@@ -1076,7 +1095,7 @@ internal sealed class Patcher : IDisposable
         foreach (var site in Table)
         {
             if (site.Id != id) continue;
-            if (!site.IsPatched) return false;
+            if (!site.Usable || !site.IsPatched) return false;
             any = true;
         }
 
@@ -1172,6 +1191,8 @@ internal sealed class Patcher : IDisposable
     {
         var want = enabled ? site.Patched : site.Original;
         var from = enabled ? site.Original : site.Patched;
+
+        if (!enabled && !site.AppliedByUs) return true;
 
         if (want == null)
         {
@@ -1350,7 +1371,7 @@ internal sealed class ClientImage
 
     public long ResolveSignature(string pattern, out string why) => ResolveSignature(pattern, -1, 0, out why);
 
-    public long ResolveSignature(string pattern, int maskFrom, int maskLen, out string why)
+    public long ResolveSignature(string pattern, int maskFrom, int maskLen, out string why, int block = 0)
     {
         why = null;
         var toks = pattern.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
@@ -1358,30 +1379,51 @@ internal sealed class ClientImage
         for (var i = 0; i < toks.Length; i++)
             need[i] = toks[i] == "??" ? -1 : Convert.ToInt32(toks[i], 16);
 
+        var unmasked = (int[])need.Clone();
         for (var i = maskFrom; maskFrom >= 0 && i < maskFrom + maskLen && i < need.Length; i++)
             need[i] = -1;
 
-        if (need.Length == 0 || need[0] < 0) { why = "pattern must start with a fixed byte"; return 0; }
+        var lead = Array.FindIndex(need, n => n >= 0);
+        if (lead < 0) { why = "pattern has no fixed byte"; return 0; }
 
         var code = Section(_textRva);
         if (code == null) { why = "could not read the code section"; return 0; }
 
         long hit = 0;
         var hits = 0;
-        var first = (byte)need[0];
+        var first = (byte)need[lead];
         for (var i = 0; i + need.Length <= code.Length; i++)
         {
-            if (code[i] != first) continue;
+            if (code[i + lead] != first) continue;
             var ok = true;
-            for (var j = 1; j < need.Length; j++)
+            for (var j = lead + 1; j < need.Length; j++)
                 if (need[j] >= 0 && code[i + j] != need[j]) { ok = false; break; }
             if (!ok) continue;
+            if (block > 0 && !BlocksIntact(code, i, unmasked, maskFrom, maskLen, block)) continue;
             if (++hits > 1) { why = $"pattern matched {hits}+ times, wanted exactly 1"; return 0; }
             hit = _textRva + i;
         }
 
         if (hits != 1) { why = "pattern not found"; return 0; }
         return hit;
+    }
+
+    private static bool BlocksIntact(byte[] code, int at, int[] need, int maskFrom, int maskLen, int block)
+    {
+        for (var start = maskFrom; start < maskFrom + maskLen; start += block)
+        {
+            var stock = true;
+            var nopped = true;
+            for (var j = start; j < start + block; j++)
+            {
+                if (need[j] >= 0 && code[at + j] != need[j]) stock = false;
+                if (code[at + j] != 0x90) nopped = false;
+            }
+
+            if (!stock && !nopped) return false;
+        }
+
+        return true;
     }
 
     public long ResolveAnchor(string anchor, out string why)

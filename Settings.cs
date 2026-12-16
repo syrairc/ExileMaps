@@ -526,7 +526,7 @@ public class HackSettings
 
     public float PanSpeed { get; set; } = 10f;
 
-    public int VerifyEveryFrames { get; set; } = 60;
+    public int VerifyEveryFrames { get; set; } = 240;
 }
 
 #endregion

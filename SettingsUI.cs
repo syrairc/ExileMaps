@@ -1212,15 +1212,15 @@ public partial class ExileMapsCore
 
         var every = h.VerifyEveryFrames;
         ImGui.SetNextItemWidth(220);
-        if (ImGui.SliderInt("Re-check patches", ref every, 1, 240,
-                            every == 1 ? "every frame" : "every %d frames"))
+        if (ImGui.SliderInt("Re-check patches", ref every, 0, 240,
+                            every == 0 ? "off" : every == 1 ? "every frame" : "every %d frames"))
         {
             h.VerifyEveryFrames = every;
             d = true;
         }
 
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Crash patch reverify rate. Higher = cheaper, slower to catch.");
+            ImGui.SetTooltip("Crash patch reverify rate. Higher = cheaper, slower to catch. 0 = off, never re-checked.");
 
         ImGui.Spacing();
 
