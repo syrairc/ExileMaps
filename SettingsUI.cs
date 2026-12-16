@@ -29,6 +29,7 @@ public partial class ExileMapsCore
             ("Content",    Safe("Content",    DrawContentTab)),
             ("Tuning",     Safe("Tuning",     DrawWeightsTab)),
             ("Waypoints",  Safe("Waypoints",  DrawWaypointsTab)),
+            ("Progress",   Safe("Progress",   () => { DrawProgressBody(); return false; })),
             ("Keybinds",   Safe("Keybinds",   DrawKeybindsTab)),
             ("Hacks",      Safe("Hacks",      DrawHacksTab)),
             ("Debug",      Safe("Debug",      DrawDebugTab)),
