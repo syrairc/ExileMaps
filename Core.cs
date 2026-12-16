@@ -673,6 +673,18 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
         }
     }
 
+    /// <summary>
+    /// The texture path from an element's raw texture name, without the sprite region that can follow
+    /// it, as in <c>.../AtlasSearchBg.dds|0,0,122,5a|0</c>. Compare against this, not the raw name, so
+    /// a texture path matches whether or not the region is present.
+    /// </summary>
+    private static string TexturePath(string textureNameRaw)
+    {
+        if (textureNameRaw == null) return null;
+        int bar = textureNameRaw.IndexOf('|');
+        return bar < 0 ? textureNameRaw : textureNameRaw[..bar];
+    }
+
     private const string TooltipTexturePrefix = "Art/Textures/Interface/2D/2DArt/UIImages/InGame/AtlasScreen/";
     private static bool IsTooltipTexture(string textureName) =>
         textureName != null && textureName.StartsWith(TooltipTexturePrefix) && textureName.Contains("Popup");
@@ -698,7 +710,7 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
         if (element == null || depth > 8 || !element.IsVisibleLocal)
             return;
 
-        string texture = element.TextureNameRaw;
+        string texture = TexturePath(element.TextureNameRaw);
         if (texture != null)
         {
             if (ExcludeTextureSubtrees.Contains(texture))
