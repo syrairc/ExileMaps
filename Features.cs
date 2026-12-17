@@ -634,13 +634,12 @@ public partial class ExileMapsCore
             return;
 
         Vector2 arrowSize = new(64, 64);
-        Vector2 arrowPosition = waypointPosition;
-        arrowPosition.X = Math.Clamp(arrowPosition.X, 0, GameController.Window.GetWindowRectangleTimeCache.Size.X);
-        arrowPosition.Y = Math.Clamp(arrowPosition.Y, 0, GameController.Window.GetWindowRectangleTimeCache.Size.Y);
-        arrowPosition = Vector2.Lerp(screenCenter, arrowPosition, 0.80f);
+        Vector2 direction = waypointPosition - screenCenter;
+        // Scale along the direction: clamping X and Y separately pins every diagonal target to a screen corner.
+        float overshoot = Math.Max(1f, Math.Max(Math.Abs(direction.X) / screenCenter.X, Math.Abs(direction.Y) / screenCenter.Y));
+        Vector2 arrowPosition = screenCenter + direction / overshoot * 0.80f;
         arrowPosition -= new Vector2(arrowSize.X / 2, arrowSize.Y / 2);
 
-        Vector2 direction = waypointPosition - screenCenter;
         float phi = (float)Math.Atan2(direction.Y, direction.X) + (float)(Math.PI / 2);
 
         Color color = Color.FromArgb(255, waypoint.Color);
