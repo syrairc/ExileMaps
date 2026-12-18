@@ -438,6 +438,8 @@ public partial class ExileMapsCore
         foreach (var m in n.AtlasMods)
             Tag("mod", m.Text);
         Tag("reward", n.HideoutReward);
+        foreach (var r in n.ConquerorsRecruitNames)
+            Tag("recruit", r);
         return sb.ToString();
     }
 
