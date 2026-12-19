@@ -523,7 +523,7 @@ public struct TourStop
 public class Expedition
 {
     public int Id;
-    public string Kind = "Ocean";
+    public string Kind = "Ocean_Reveal";
     public Vector2i SpawnCoord;
     public Vector2i RegionCoord;
     public List<Vector2i> ButtonCoords = new();
