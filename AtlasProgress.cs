@@ -27,6 +27,7 @@ public partial class ExileMapsCore
         public int CumMaps;
         public int CumPoints;
         public string Note;
+        public string Goal;          // priority order only: why this map is in the plan
     }
 
     private List<ProgressStep> progressPlan = new();
@@ -110,6 +111,17 @@ public partial class ExileMapsCore
         catch { return 0; }
     }
 
+    // Fortress maps carry this mark, the ones without a point too.
+    private static bool HasPointMark(Node n)
+    {
+        try
+        {
+            var stats = n.MapNode?.Element?.Stats;
+            return stats != null && stats.Any(kv => kv.Key.ToString().Contains("AtlasPointDoodad", StringComparison.OrdinalIgnoreCase));
+        }
+        catch { return false; }
+    }
+
     private int ProgressPointValue(Node n)
     {
         var s = Settings.Progress;
@@ -144,6 +156,7 @@ public partial class ExileMapsCore
         var h = new HashCode();
         h.Add(mapCacheVersion); h.Add(s.MaxTargets); h.Add(s.IncludeQuests); h.Add(s.PointOverrides.Count);
         h.Add(s.PointOverrides.Values.Sum()); h.Add(s.MultiPointBonus); h.Add(s.StartFromUnlocked); h.Add(s.IncludeVisited); h.Add(s.DetectBonusMaps); h.Add(s.BlockQuestGates); h.Add(s.IncludeUnknownTowers); h.Add(s.LockState.Count); h.Add(s.LockState.Values.Count(v => v));
+        h.Add(GoalSignature());
         return h.ToHashCode();
     }
 
@@ -154,7 +167,7 @@ public partial class ExileMapsCore
         if (!progressForce && sig == progressSig) return;
         progressForce = false;
         progressSig = sig;
-        try { BuildProgressPlan(); }
+        try { if (Settings.Progress.UsePriorities) BuildPriorityPlan(); else BuildProgressPlan(); }
         catch (Exception e) { LogError("Atlas Progress: " + e.Message); progressPlan = new(); }
     }
 
@@ -501,7 +514,9 @@ public partial class ExileMapsCore
                 var rect = GetNodeRect(s.Target);
                 if (rect.Width <= 0) continue;
                 string total = $"total {s.CumMaps} {(s.CumMaps == 1 ? "map" : "maps")} > {s.CumPoints} pts";
-                string txt = s.Points > 0
+                string txt = s.Goal != null
+                    ? $"#{i + 1}  {s.Goal}{(s.Points > 0 ? $"  |  +{s.Points} {(s.Points == 1 ? "pt" : "pts")}" : "")}  |  +{s.Fresh} {(s.Fresh == 1 ? "map" : "maps")}  |  {total}"
+                    : s.Points > 0
                     ? $"#{i + 1}  +{s.Points} {(s.Points == 1 ? "pt" : "pts")}  |  +{s.Fresh} {(s.Fresh == 1 ? "map" : "maps")}  |  {total}"
                     : $"#{i + 1}  unlock  |  +{s.Fresh} {(s.Fresh == 1 ? "map" : "maps")}  |  {total}";
                 float lift = Settings.Progress.ShowMarkers && s.Points > 0 ? Settings.Progress.MarkerSize * 1.1f : 0f;
@@ -559,6 +574,8 @@ public partial class ExileMapsCore
         bool q = s.IncludeQuests;
         if (ImGui.Checkbox("Count Atlas Quests", ref q)) s.IncludeQuests = q;
 
+        DrawProgressGoals(s);
+
         bool su = s.StartFromUnlocked;
         if (ImGui.Checkbox("Start from unlocked maps", ref su)) s.StartFromUnlocked = su;
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("On: routes begin at maps you can enter right now.\nOff: routes begin at the nearest completed map.");
@@ -568,9 +585,12 @@ public partial class ExileMapsCore
         if (ImGui.Checkbox("Arrow to next map when off-screen", ref arrow)) s.ShowArrow = arrow;
 
         int bonus = s.MultiPointBonus;
-        ImGui.SetNextItemWidth(180);
-        if (ImGui.SliderInt("Multi-point preference %", ref bonus, 0, 100)) s.MultiPointBonus = bonus;
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("0 = always the nearest point-map first.\n100 = rank by maps per point (a 2-point map counts double).");
+        if (!s.UsePriorities)
+        {
+            ImGui.SetNextItemWidth(180);
+            if (ImGui.SliderInt("Multi-point preference %", ref bonus, 0, 100)) s.MultiPointBonus = bonus;
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("0 = always the nearest point-map first.\n100 = rank by maps per point (a 2-point map counts double).");
+        }
 
         if (arrow)
         {
@@ -620,14 +640,16 @@ public partial class ExileMapsCore
         ImGui.SameLine();
         if (ImGui.Button("Create Tour from plan")) CreateTourFromProgress();
         ImGui.SameLine();
-        ImGui.TextDisabled($"atlas point maps: {progressCandidates}");
+        ImGui.TextDisabled($"{(s.UsePriorities ? "maps for these goals" : "atlas point maps")}: {progressCandidates}");
 
         ImGui.Separator();
         EnsureProgressPlan();
 
         if (progressPlan.Count == 0)
         {
-            ImGui.TextDisabled("No reachable maps with an atlas point (open the atlas and wait for it to load).");
+            ImGui.TextDisabled(s.UsePriorities
+                ? "No reachable map for the goals that are switched on (open the atlas and wait for it to load)."
+                : "No reachable maps with an atlas point (open the atlas and wait for it to load).");
             DrawProgressOverrides(s);
             return;
         }

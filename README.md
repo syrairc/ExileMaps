@@ -44,5 +44,8 @@ This fork adds an **Atlas Progress** planner on top of the original ExileMaps. E
 - Added a next-stop arrow for the active tour when its next stop is off-screen.
 - Added routing rules: unfinished quest gates (for example The Burning Monolith) are never routed through, and Precursor Towers are skipped until their access is known.
 - Added tooltip learning: hovering a node records its Waystone tier and any "Complete the X to access" lock, shown in the plan table.
+- Added `My priority order`: the route follows your own list of goals (story, Fortress points, Atlas Masters, points of each league tree). Recruitment Outposts and map mechanics without points are left to the weights. Goals can be moved and switched on or off, and each target says why it is on the route.
+- Added `Extra maps for lower goals`: goals close to the way are taken along.
+- Added `Prefer good maps %`: the way uses your map weights, so it goes over good maps and around bad ones.
 - Added `Create Tour from plan`, an `Add` waypoint button per target, and manual per-map point overrides.
 - Added a `Save dump` button in Node Debug and an `Export all nodes (debug)` button, which write node data to `debug/` for troubleshooting.
