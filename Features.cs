@@ -1463,10 +1463,10 @@ public partial class ExileMapsCore
         public float BoxW, BoxH, LineH;
     }
     private readonly Dictionary<Vector2i, RumorPanelMemo> rumorPanelMemo = [];
-    private const string ExpeditionKind = "Ocean";
-    private const string RitualKind = "Forest";
-    private const string BreachKind = "Breach";
-    private const string TowerKind = "Tower";
+    private const string ExpeditionKind = "Ocean_Reveal";
+    private const string RitualKind = "Forest_Reveal";
+    private const string BreachKind = "Breach_Reveal";
+    private const string TowerKind = "Tower_Reveal";
     private const float MarkerScale = 3f;
 
     private static readonly string[] MarkerArtKinds = { ExpeditionKind, RitualKind, BreachKind, TowerKind };
@@ -1756,8 +1756,8 @@ public partial class ExileMapsCore
     {
         ExpeditionKind => System.Drawing.Color.FromArgb(255, 120, 200, 255),
         RitualKind => System.Drawing.Color.FromArgb(255, 255, 152, 105),
-        "Breach" => System.Drawing.Color.FromArgb(255, 200, 145, 255),
-        "Tower" => System.Drawing.Color.FromArgb(255, 255, 210, 120),
+        BreachKind => System.Drawing.Color.FromArgb(255, 200, 145, 255),
+        TowerKind => System.Drawing.Color.FromArgb(255, 255, 210, 120),
         _ => OverlayText,
     };
 
