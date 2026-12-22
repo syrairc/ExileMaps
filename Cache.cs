@@ -146,7 +146,8 @@ public partial class ExileMapsCore
             MapNode = node,
             ArtWidth = el.Width,
             MapType = ResolveMapType(shortID, mapId),
-            HideoutReward = ReadHideoutReward(el)
+            HideoutReward = ReadHideoutReward(el),
+            ConquerorsRecruitNames = ReadConquerorsRecruitNames(el)
         };
 
         newNode.ResolveSpecial();
@@ -203,6 +204,12 @@ public partial class ExileMapsCore
         cachedNode.MapNode = node;
         cachedNode.ArtWidth = el.Width;
         cachedNode.HideoutReward = ReadHideoutReward(el);
+
+        var recruitNames = ReadConquerorsRecruitNames(el);
+        if (!recruitNames.SequenceEqual(cachedNode.ConquerorsRecruitNames)) {
+            cachedNode.ConquerorsRecruitNames = recruitNames;
+            changed = true;
+        }
 
         CacheWorldPos(node, cachedNode);
 
@@ -667,6 +674,29 @@ public partial class ExileMapsCore
         if (reward == null)
             return null;
         return !string.IsNullOrWhiteSpace(reward.Reward) ? reward.Reward : PrettifyStatKey(reward.Id);
+    }
+
+    // The unit a Recruitment Outpost offers ("Recruits: Cultist Archer" in its tooltip). Both the recruit's own
+    // name and its troop type's name are kept, so a search matches whichever one carries the unit's name.
+    private List<string> ReadConquerorsRecruitNames(AtlasPanelNode el)
+    {
+        var names = new List<string>(2);
+        try {
+            var recruit = el.ConquerorsRecruit;
+            if (recruit == null || recruit.Address == 0)
+                return names;
+            void Add(string name) {
+                name = name?.Trim();
+                if (!string.IsNullOrEmpty(name) && !names.Contains(name, StringComparer.OrdinalIgnoreCase))
+                    names.Add(name);
+            }
+            Add(recruit.Name);
+            var troopType = recruit.TroopType;
+            if (troopType != null && troopType.Address != 0)
+                Add(troopType.Name);
+        }
+        catch (Exception e) { DebugSwallow("ReadConquerorsRecruitNames", e); }
+        return names;
     }
 
     private static string PrettifyStatKey(string key)

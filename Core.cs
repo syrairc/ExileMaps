@@ -1189,7 +1189,7 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
             ImGui.SetNextItemWidth(-1f);
             ImGui.InputTextWithHint("##q", "Search maps...", ref searchBoxText, 128);
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("Filters: map: content: biome: mod: reward:");
+                ImGui.SetTooltip("Filters: map: content: biome: mod: reward: recruit:");
 
             var actual = ImGui.GetWindowPos();
             Settings.Search.BoxPos = actual;
