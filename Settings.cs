@@ -709,12 +709,23 @@ public class AtlasProgressSettings
     // 0 = always go for the nearest point-map; 100 = rank purely by maps per point (favours 2-point maps).
     public int MultiPointBonus { get; set; } = 25;
     public int MaxTargets { get; set; } = 6;
+    // Priority order: goals from top to bottom (empty = default order, see GoalDefs).
+    public bool UsePriorities { get; set; } = true;
+    public List<ProgressGoal> Goals { get; set; } = new();
+    public int DetourMaps { get; set; } = 2;
+    public int LayoutStrength { get; set; } = 50;
     // ARGB ints so they serialize trivially.
     public int FirstColorArgb { get; set; } = unchecked((int)0xFF50FF78);
     public int NextColorArgb { get; set; } = unchecked((int)0xFFFFCD3C);
     public Dictionary<string, int> PointOverrides { get; set; } = new();
     // Read from in-game node tooltips while hovering (key = map name).
     public Dictionary<string, LearnedNode> Learned { get; set; } = new();
+}
+
+public class ProgressGoal
+{
+    public string Key { get; set; }
+    public bool On { get; set; }
 }
 
 public class LearnedNode
