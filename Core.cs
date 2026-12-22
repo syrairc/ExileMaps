@@ -1319,50 +1319,6 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
         }
     }
 
-    private void DrawRitualPlanHighlight()
-    {
-        if (ritualPlanSteps.Count == 0) return;
-
-        double secs = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
-        float pulse = 0.5f + 0.5f * MathF.Sin((float)(secs * 3.0));
-
-        Color next = Color.FromArgb(255, 255, 152, 105);
-        Color later = Color.FromArgb(150, 255, 152, 105);
-
-        var cam = AtlasPanel?.Camera;
-        float spacing = cam == null ? 0f : NodeWorldSpacing();
-        float radius = spacing * 0.42f;
-
-        foreach (var (node, rect) in nodePositions) {
-            if (!ritualPlanSteps.TryGetValue(node.Coordinates, out int step) || Blocked(rect)) continue;
-
-            bool isNext = step == 0;
-            Color c = isNext ? next : later;
-            float thick = isNext ? 4f : 2f;
-
-            var d3d = radius > 0f ? node.MapNode?.Description3D : null;
-            if (d3d != null) {
-                Ring(d3d.Position, radius, c, thick);
-                if (isNext) Ring(d3d.Position, radius * (1.15f + pulse * 0.55f),
-                    Color.FromArgb((int)(next.A * (1f - pulse * 0.8f)), next.R, next.G, next.B), 3f);
-            } else {
-                float baseR = MathF.Max(rect.Width, rect.Height);
-                Graphics.DrawCircle(rect.Center, baseR * 0.7f, c, thick, 32);
-            }
-        }
-
-        void Ring(Vector3 origin, float r, Color c, float thickness)
-        {
-            Vector2 prev = default;
-            for (int i = 0; i <= SearchRingSegments; i++) {
-                float a = i * MathF.Tau / SearchRingSegments;
-                var p = cam.WorldToScreen(new Vector3(origin.X + MathF.Cos(a) * r, origin.Y + MathF.Sin(a) * r, origin.Z));
-                if (i > 0) Graphics.DrawLine(prev, p, thickness, c);
-                prev = p;
-            }
-        }
-    }
-
     private float NodeWorldSpacing()
     {
         if (worldSpacing > 0f) return worldSpacing;
