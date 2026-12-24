@@ -323,6 +323,14 @@ public partial class ExileMapsCore
                         ImGui.PopStyleColor();
                         first = false;
                     }
+                    if (n.Recruit != null) {
+                        if (!first) { ImGui.SameLine(0, 0); ImGui.TextUnformatted(", "); ImGui.SameLine(0, 0); }
+                        var col = ContentDefaultColor(RecruitAreaId);
+                        ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(col.R / 255f, col.G / 255f, col.B / 255f, col.A / 255f));
+                        ImGui.TextUnformatted(n.Recruit);
+                        ImGui.PopStyleColor();
+                        first = false;
+                    }
                     var modCol = new Vector4(AtlasModTextColor.R / 255f, AtlasModTextColor.G / 255f, AtlasModTextColor.B / 255f, 1f);
                     foreach (var m in n.AtlasMods) {
                         if (!first) { ImGui.SameLine(0, 0); ImGui.TextUnformatted(", "); ImGui.SameLine(0, 0); }
@@ -409,7 +417,7 @@ public partial class ExileMapsCore
     }
 
     private static string ContentSummary(Node n) =>
-        n.Content.Count == 0 ? "" : string.Join(", ", n.Content.Values.Select(c => c.Name));
+        string.Join(", ", n.Recruit == null ? n.Content.Values.Select(c => c.Name) : n.Content.Values.Select(c => c.Name).Append(n.Recruit));
 
     private static string MapSearchText(Node n)
     {
@@ -422,6 +430,7 @@ public partial class ExileMapsCore
         Tag("map", n.Name);
         foreach (var c in n.Content.Values)
             Tag("content", c?.Name);
+        Tag("content", n.Recruit);
         foreach (var b in n.Biomes.Values)
             Tag("biome", b?.Name);
         foreach (var m in n.SpecialModifiers)
@@ -1044,6 +1053,7 @@ public partial class ExileMapsCore
 
     private static bool NodeMatchesContent(Node node, HashSet<string> selected)
     {
+        if (node.Recruit != null && selected.Contains(node.Recruit)) return true;
         foreach (var c in node.Content.Values)
             if (c.Name != null && selected.Contains(c.Name)) return true;
         return false;

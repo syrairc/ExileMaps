@@ -1,5 +1,5 @@
 ﻿using System.Numerics;
-using ImGuiNET;
+using Hexa.NET.ImGui;
 using Newtonsoft.Json;
 using SColor = System.Drawing.Color;
 
@@ -204,8 +204,7 @@ public sealed class TextStyle
         if (style.BgEnabled)
             dl.AddRectFilled(pos - pad, pos + ts + pad, EColor.U32(style.BgColor), style.BorderRounding);
         if (style.BorderEnabled)
-            dl.AddRect(pos - pad, pos + ts + pad, EColor.U32(style.BorderColor), style.BorderRounding,
-                style.BorderThickness, ImDrawFlags.None);
+            dl.AddRect(pos - pad, pos + ts + pad, EColor.U32(style.BorderColor), style.BorderRounding, style.BorderThickness);
         if (style.StrokeEnabled)
         {
             uint stroke = EColor.U32(style.StrokeColor);

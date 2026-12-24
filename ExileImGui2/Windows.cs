@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-using ImGuiNET;
+using Hexa.NET.ImGui;
 
 namespace ExileImGui2;
 
@@ -36,15 +36,18 @@ public static class Windows
         bool changed = false;
         if (ImGui.BeginTabBar("##" + id))
         {
-            foreach (var (label, body) in tabs)
+            // every End below is in a finally: a body that throws would otherwise leave the bar open and
+            // the next thing to draw asserts inside imgui, which takes the host down instead of the plugin.
+            try
             {
-                if (ImGui.BeginTabItem(label))
+                foreach (var (label, body) in tabs)
                 {
-                    changed |= body();
-                    ImGui.EndTabItem();
+                    if (!ImGui.BeginTabItem(label)) continue;
+                    try { changed |= body(); }
+                    finally { ImGui.EndTabItem(); }
                 }
             }
-            ImGui.EndTabBar();
+            finally { ImGui.EndTabBar(); }
         }
         return changed;
     }
@@ -86,22 +89,24 @@ public static class Windows
         if (cur < 0) return false;
 
         ImGui.PushID(id);
-        // its own scroll, so a tall nav doesn't drag the body's height around with it
-        ImGui.BeginChild("##nav", new Vector2(leftWidth, 0), ImGuiChildFlags.Borders);
-        for (int i = 0; i < tabs.Length; i++)
+        try
         {
-            if (tabs[i].body == null) { ImGui.SeparatorText(tabs[i].label ?? ""); continue; }
-            if (ImGui.Selectable(tabs[i].label + "##t" + i, i == cur)) cur = i;
-        }
-        ImGui.EndChild();
-        _sideTab[id] = cur;
+            // its own scroll, so a tall nav doesn't drag the body's height around with it
+            ImGui.BeginChild("##nav", new Vector2(leftWidth, 0), ImGuiChildFlags.Borders);
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                if (tabs[i].body == null) { ImGui.SeparatorText(tabs[i].label ?? ""); continue; }
+                if (ImGui.Selectable(tabs[i].label + "##t" + i, i == cur)) cur = i;
+            }
+            ImGui.EndChild();
+            _sideTab[id] = cur;
 
-        ImGui.SameLine();
-        ImGui.BeginChild("##body", Vector2.Zero, ImGuiChildFlags.Borders);
-        bool changed = tabs[cur].body();
-        ImGui.EndChild();
-        ImGui.PopID();
-        return changed;
+            ImGui.SameLine();
+            ImGui.BeginChild("##body", Vector2.Zero, ImGuiChildFlags.Borders);
+            try { return tabs[cur].body(); }
+            finally { ImGui.EndChild(); }
+        }
+        finally { ImGui.PopID(); }
     }
 
     /// <summary>
@@ -111,14 +116,19 @@ public static class Windows
     public static void MasterDetail(string id, float leftWidth, Action left, Action right)
     {
         ImGui.PushID(id);
-        ImGui.BeginChild("##l", new Vector2(leftWidth, 0), ImGuiChildFlags.Borders);
-        left();
-        ImGui.EndChild();
-        ImGui.SameLine();
-        ImGui.BeginChild("##r", new Vector2(0, 0), ImGuiChildFlags.Borders);
-        right();
-        ImGui.EndChild();
-        ImGui.PopID();
+        try
+        {
+            ImGui.BeginChild("##l", new Vector2(leftWidth, 0), ImGuiChildFlags.Borders);
+            try { left(); }
+            finally { ImGui.EndChild(); }
+
+            ImGui.SameLine();
+
+            ImGui.BeginChild("##r", new Vector2(0, 0), ImGuiChildFlags.Borders);
+            try { right(); }
+            finally { ImGui.EndChild(); }
+        }
+        finally { ImGui.PopID(); }
     }
 
     /// <summary>
@@ -143,15 +153,17 @@ public static class Windows
 
         if (!ImGui.BeginTable("##" + id, 2, ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.SizingFixedFit))
             return false;
-        ImGui.TableSetupColumn("l", ImGuiTableColumnFlags.WidthFixed);
-        ImGui.TableSetupColumn("r", ImGuiTableColumnFlags.WidthStretch);
-        ImGui.TableNextRow();
-        ImGui.TableNextColumn();
-        bool d = left();
-        ImGui.TableNextColumn();
-        d = right() || d;
-        ImGui.EndTable();
-        return d;
+        try
+        {
+            ImGui.TableSetupColumn("l", ImGuiTableColumnFlags.WidthFixed);
+            ImGui.TableSetupColumn("r", ImGuiTableColumnFlags.WidthStretch);
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            bool d = left();
+            ImGui.TableNextColumn();
+            return right() || d;
+        }
+        finally { ImGui.EndTable(); }
     }
 
     /// <summary>
@@ -165,29 +177,32 @@ public static class Windows
     public static void FilterPane(string id, string title, int count, ref string filter, string hint, Action body)
     {
         ImGui.PushID(id);
-        ImGui.TextDisabled(title);
-        Layout.BeginTrailing(id + "_count");   // keyed on the pane: the width cache is app-wide
-        ImGui.TextDisabled(count.ToString());
-        Layout.EndTrailing();
-
-        ImGui.SetNextItemWidth(-1);
-        ImGui.InputTextWithHint("##filter", "Filter", ref filter, 64);
-
-        float hintH = string.IsNullOrEmpty(hint)
-            ? 0f
-            : ImGui.CalcTextSize(hint, false, ImGui.GetContentRegionAvail().X).Y + ImGui.GetStyle().ItemSpacing.Y;
-        ImGui.BeginChild("##rows", new Vector2(0, -hintH));
-        body();
-        ImGui.EndChild();
-
-        if (!string.IsNullOrEmpty(hint))
+        try
         {
-            // wrap at the right edge of this pane. without it the hint just runs off the side.
-            ImGui.PushTextWrapPos(0f);
-            ImGui.TextDisabled(hint);
-            ImGui.PopTextWrapPos();
+            ImGui.TextDisabled(title);
+            Layout.BeginTrailing(id + "_count");   // keyed on the pane: the width cache is app-wide
+            ImGui.TextDisabled(count.ToString());
+            Layout.EndTrailing();
+
+            ImGui.SetNextItemWidth(-1);
+            ImGui.InputTextWithHint("##filter", "Filter", ref filter, 64);
+
+            float hintH = string.IsNullOrEmpty(hint)
+                ? 0f
+                : ImGui.CalcTextSize(hint, false, ImGui.GetContentRegionAvail().X).Y + ImGui.GetStyle().ItemSpacing.Y;
+            ImGui.BeginChild("##rows", new Vector2(0, -hintH));
+            try { body(); }
+            finally { ImGui.EndChild(); }
+
+            if (!string.IsNullOrEmpty(hint))
+            {
+                // wrap at the right edge of this pane. without it the hint just runs off the side.
+                ImGui.PushTextWrapPos(0f);
+                ImGui.TextDisabled(hint);
+                ImGui.PopTextWrapPos();
+            }
         }
-        ImGui.PopID();
+        finally { ImGui.PopID(); }
     }
 
     /// <summary>

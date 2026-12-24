@@ -591,6 +591,14 @@ public partial class ExileMapsCore
                         stats.ContentCounts[key] = (1, ContentDefaultColor(content.Id));
                 }
 
+                if (node.Recruit != null)
+                {
+                    if (stats.ContentCounts.TryGetValue(node.Recruit, out var cur))
+                        stats.ContentCounts[node.Recruit] = (cur.count + 1, cur.color);
+                    else
+                        stats.ContentCounts[node.Recruit] = (1, ContentDefaultColor("Conquerors_Endgame_Recruit"));
+                }
+
                 foreach (var mod in node.SpecialModifiers)
                 {
                     if (string.IsNullOrEmpty(mod)) continue;

@@ -110,6 +110,8 @@ public class Node
     [JsonIgnore]
     public string HideoutReward;
     [JsonIgnore]
+    public string Recruit;
+    [JsonIgnore]
     public MapInfo MapType { get; set; }
     [JsonIgnore]
     public float Weight { get; set; }

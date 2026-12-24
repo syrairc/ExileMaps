@@ -70,6 +70,44 @@ public partial class ExileMapsCore
         return true;
     }
 
+    private readonly Dictionary<string, (Func<bool> draw, string tip)> searchEntries = new();
+    private readonly Dictionary<string, Controls.ToggleItem> searchToggles = new();
+    private readonly Dictionary<string, Controls.ColorItem> searchColors = new();
+
+    private void RegisterEntry(string group, string label, string tip, Func<bool> draw)
+    {
+        searchEntries[label] = (draw, tip);
+        SettingsEntries.Add(Drawers, label, () => draw(), group, tip);
+    }
+
+    private void RegisterToggle(string group, string label, string tip, Func<bool> get, Action<bool> set)
+    {
+        searchToggles[label] = Tog(label, get, set, tip);
+        RegisterEntry(group, label, tip, () => Check(label, get, set));
+    }
+
+    private void RegisterColor(string group, string label, Func<SColor> get, Action<SColor> set)
+    {
+        searchColors[label] = Col(label, get, set);
+        RegisterEntry(group, label, null, () => Controls.Color(label, get, set));
+    }
+
+    private bool Entry(string label)
+    {
+        var (draw, tip) = searchEntries[label];
+        bool d = draw();
+        if (tip != null) Controls.Tip(tip);
+        return d;
+    }
+
+    private Controls.ToggleItem[] Toggles(params string[] labels) => labels.Select(l => searchToggles[l]).ToArray();
+    private Controls.ColorItem[] Colors(params string[] labels) => labels.Select(l => searchColors[l]).ToArray();
+
+    private void RegisterSearchEntries()
+    {
+        RegisterGeneralEntries();
+    }
+
     private static Controls.ToggleItem Tog(string label, Func<bool> get, Action<bool> set, string tip = null) => new(label, get, set, tip);
     private static Controls.ColorItem Col(string label, Func<SColor> get, Action<SColor> set) => new(label, get, set);
 
@@ -77,64 +115,79 @@ public partial class ExileMapsCore
 
     #region General Tab
 
+    private void RegisterGeneralEntries()
+    {
+        const string drawing = "General - Drawing", states = "General - Node States", perf = "General - Performance",
+            panels = "General - Panels", search = "General - Search";
+
+        RegisterToggle(drawing, "Enable Plugin", null, () => Settings.Enable, v => Settings.Enable.Value = v);
+        RegisterToggle(drawing, "Enable Atlas Drawing", "Master switch for atlas overlay drawing. Default: Scroll Lock.",
+            () => Settings.Features.EnableDrawing, v => Settings.Features.EnableDrawing = v);
+
+        RegisterNodeStates(states, "Highlight Nodes", () => Settings.Graphics.DrawNodes, v => Settings.Graphics.DrawNodes = v);
+        RegisterNodeStates(states, "Show Map Names", () => Settings.Graphics.DrawNames, v => Settings.Graphics.DrawNames = v);
+        RegisterNodeStates(states, "Connection Lines", () => Settings.Graphics.DrawLines, v => Settings.Graphics.DrawLines = v);
+
+        RegisterEntry(perf, "Map Cache Refresh Rate", "Throttle the map cache refresh rate. Default is 1 second.",
+            () => Controls.SliderInt("Map Cache Refresh Rate", () => Settings.Graphics.MapCacheRefreshRate, v => Settings.Graphics.MapCacheRefreshRate = v, 1, 60));
+
+        RegisterToggle(panels, "Show Atlas Button", "Draggable ExileMaps button that opens the panel.",
+            () => Settings.Features.ShowAtlasButton, v => Settings.Features.ShowAtlasButton = v);
+        RegisterEntry(panels, "Reachable Step Window", "Steps from your frontier counted as 'reachable' for tallies.",
+            () => Controls.SliderInt("Reachable Step Window", () => Settings.AtlasOverview.ReachableSteps, v => Settings.AtlasOverview.ReachableSteps = v, 1, 50));
+
+        RegisterToggle(search, "Hook Ingame Search Box", "Read the game's atlas search box, list matches under it.",
+            () => Settings.Search.HookIngameSearch, v => Settings.Search.HookIngameSearch = v);
+        RegisterToggle(search, "Show Own Search Box", "A separate draggable search box; its text wins over the game's.",
+            () => Settings.Search.ShowSearchBox, v => Settings.Search.ShowSearchBox = v);
+        RegisterToggle(search, "Highlight Matches on Atlas", "Pulsing ring on each result. The game's own box already glows.",
+            () => Settings.Search.HighlightMatches, v => Settings.Search.HighlightMatches = v);
+        RegisterEntry(search, "Match Ring Size", "Ring radius, fraction of node spacing. Stays sized as you zoom.",
+            () => Controls.SliderFloat("Match Ring Size", () => Settings.Search.HighlightSize, v => Settings.Search.HighlightSize = v, 0.1f, 1.5f, null, "%.2f"));
+        RegisterColor(search, "Match Ring", () => Settings.Search.HighlightColor, v => Settings.Search.HighlightColor.Value = v);
+        RegisterEntry(search, "Max Results", "Matches shown before '+ N more'. Closest unrun maps first.",
+            () => Controls.SliderInt("Max Results", () => Settings.Search.MaxResults, v => Settings.Search.MaxResults = v, 1, 50));
+    }
+
+    private void RegisterNodeStates(string group, string label, Func<NodeStates> get, Action<NodeStates> set)
+    {
+        RegisterEntry(group, label, null, () => {
+            var value = get();
+            if (!DrawNodeStateRow(label, ref value)) return false;
+            set(value);
+            return true;
+        });
+    }
+
     private bool DrawGeneralTab()
     {
         bool d = false;
-        var f = Settings.Features;
-        var g = Settings.Graphics;
-        var a = Settings.AtlasOverview;
 
         if (Controls.Category("Drawing"))
-        {
-            d |= Controls.ToggleGrid("gen_draw", new[] {
-                Tog("Enable Plugin", () => Settings.Enable, v => Settings.Enable.Value = v),
-                Tog("Enable Atlas Drawing", () => f.EnableDrawing, v => f.EnableDrawing = v,
-                    "Master switch for atlas overlay drawing. Default: Scroll Lock."),
-            }, 0);
-
-        }
+            d |= Controls.ToggleGrid("gen_draw", Toggles("Enable Plugin", "Enable Atlas Drawing"), 0);
 
         if (Controls.Category("Node States"))
-            d |= DrawNodeStateGrid();
+        {
+            d |= Entry("Highlight Nodes");
+            d |= Entry("Show Map Names");
+            d |= Entry("Connection Lines");
+        }
 
         if (Controls.Category("Performance"))
-        {
-            d |= Controls.SliderInt("Map Cache Refresh Rate", () => g.MapCacheRefreshRate, v => g.MapCacheRefreshRate = v, 1, 60);
-            Controls.Tip("Throttle the map cache refresh rate. Default is 1 second.");
-        }
+            d |= Entry("Map Cache Refresh Rate");
 
         if (Controls.Category("Panels"))
         {
-            d |= Controls.ToggleGrid("gen_panels", new[] {
-                Tog("Show Atlas Button", () => f.ShowAtlasButton, v => f.ShowAtlasButton = v,
-                    "Draggable ExileMaps button that opens the panel."),
-            }, 0);
-
-            d |= Controls.SliderInt("Reachable Step Window", () => a.ReachableSteps, v => a.ReachableSteps = v, 1, 50);
-            Controls.Tip("Steps from your frontier counted as 'reachable' for tallies.");
+            d |= Controls.ToggleGrid("gen_panels", Toggles("Show Atlas Button"), 0);
+            d |= Entry("Reachable Step Window");
         }
 
         if (Controls.Category("Search"))
         {
-            var s = Settings.Search;
-            d |= Controls.ToggleGrid("gen_search", new[] {
-                Tog("Hook Ingame Search Box", () => s.HookIngameSearch, v => s.HookIngameSearch = v,
-                    "Read the game's atlas search box, list matches under it."),
-                Tog("Show Own Search Box", () => s.ShowSearchBox, v => s.ShowSearchBox = v,
-                    "A separate draggable search box; its text wins over the game's."),
-                Tog("Highlight Matches on Atlas", () => s.HighlightMatches, v => s.HighlightMatches = v,
-                    "Pulsing ring on each result. The game's own box already glows."),
-            }, 0);
-
-            d |= Controls.SliderFloat("Match Ring Size", () => s.HighlightSize, v => s.HighlightSize = v, 0.1f, 1.5f, null, "%.2f");
-            Controls.Tip("Ring radius, fraction of node spacing. Stays sized as you zoom.");
-
-            d |= Controls.ColorGrid("gen_search_col", new[] {
-                Col("Match Ring", () => s.HighlightColor, v => s.HighlightColor.Value = v),
-            }, 0);
-
-            d |= Controls.SliderInt("Max Results", () => s.MaxResults, v => s.MaxResults = v, 1, 50);
-            Controls.Tip("Matches shown before '+ N more'. Closest unrun maps first.");
+            d |= Controls.ToggleGrid("gen_search", Toggles("Hook Ingame Search Box", "Show Own Search Box", "Highlight Matches on Atlas"), 0);
+            d |= Entry("Match Ring Size");
+            d |= Controls.ColorGrid("gen_search_col", Colors("Match Ring"), 0);
+            d |= Entry("Max Results");
         }
         return d;
     }
@@ -157,23 +210,6 @@ public partial class ExileMapsCore
               | (v[2] ? NodeStates.Locked   : 0)
               | (v[3] ? NodeStates.Hidden   : 0);
         return true;
-    }
-
-    private bool DrawNodeStateGrid()
-    {
-        var g = Settings.Graphics;
-        bool d = false;
-
-        var nodes = g.DrawNodes;
-        if (DrawNodeStateRow("Highlight Nodes", ref nodes)) { g.DrawNodes = nodes; d = true; }
-
-        var names = g.DrawNames;
-        if (DrawNodeStateRow("Show Map Names", ref names)) { g.DrawNames = names; d = true; }
-
-        var lines = g.DrawLines;
-        if (DrawNodeStateRow("Connection Lines", ref lines)) { g.DrawLines = lines; d = true; }
-
-        return d;
     }
 
     #endregion

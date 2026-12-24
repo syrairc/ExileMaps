@@ -2,7 +2,7 @@
 using System;
 using System.Numerics;
 using System.Text;
-using ImGuiNET;
+using Hexa.NET.ImGui;
 
 namespace ExileImGui2;
 
@@ -163,7 +163,7 @@ public static class Nav
         var iconMax = iconMin + new Vector2(side, side);
 
         IntPtr tex = selected && it.IconActive != IntPtr.Zero ? it.IconActive : it.Icon;
-        if (tex != IntPtr.Zero) dl.AddImage(new ImTextureRef { TexID = tex }, iconMin, iconMax);
+        if (tex != IntPtr.Zero) dl.AddImage(new ImTextureRef { TexID = new ImTextureID(tex) }, iconMin, iconMax);
         else Initials(dl, it.Label, iconMin, iconMax);
 
         string label = it.Label ?? "";

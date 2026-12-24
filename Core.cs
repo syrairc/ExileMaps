@@ -127,6 +127,7 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
         RegisterHotkeys();
 
         WireProfiles();
+        RegisterSearchEntries();
 
         UpdateRumorData();
         UpdateRitualModData();
@@ -262,6 +263,8 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
                 }
             });
         }
+
+        RetryRecruits();
 
         if (weightsDirty && !refreshingCache && nowMs - lastWeightRecalcMs > 500) {
             weightsDirty = false;

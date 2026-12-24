@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Numerics;
-using ImGuiNET;
+using Hexa.NET.ImGui;
 using ExileCore2;
 using ExileCore2.Shared.Enums;
 using ExileCore2.Shared.Helpers;
@@ -251,7 +251,7 @@ public static class Controls
             {
                 var (uv0, uv1) = CellUv(sh, b.Cell);
                 float iy = min.Y + (size.Y - iconSize) * 0.5f;
-                dl.AddImage(new ImTextureRef { TexID = sh.TexId }, new Vector2(iconX, iy), new Vector2(iconX + iconSize, iy + iconSize),
+                dl.AddImage(Tex(sh.TexId), new Vector2(iconX, iy), new Vector2(iconX + iconSize, iy + iconSize),
                     uv0, uv1, fg);
             }
             dl.AddText(new Vector2(textX, min.Y + (size.Y - ts.Y) * 0.5f), fg, label);
@@ -448,7 +448,7 @@ public static class Controls
         {
             var (uv0, uv1) = CellUv(sh, b.Cell);
             float iy = min.Y + (hgt - iconSize) * 0.5f;
-            dl.AddImage(new ImTextureRef { TexID = sh.TexId }, new Vector2(x, iy), new Vector2(x + iconSize, iy + iconSize), uv0, uv1, fg);
+            dl.AddImage(Tex(sh.TexId), new Vector2(x, iy), new Vector2(x + iconSize, iy + iconSize), uv0, uv1, fg);
             x += iconSize + style.ItemInnerSpacing.X * 2;
         }
         float y = min.Y + (hgt - th) * 0.5f;
@@ -871,10 +871,12 @@ public static class Controls
     /// var tex = Graphics.GetTextureId("MyIcons.png");    // cache it, it's a dictionary lookup
     /// </code>
     /// </summary>
+    static ImTextureRef Tex(IntPtr id) => new() { TexID = new ImTextureID(id) };
+
     public static void IconImage(IntPtr texId, Vector2 uv0, Vector2 uv1, float size, SColor tint)
     {
         if (texId == IntPtr.Zero) { ImGui.Dummy(new Vector2(size, size)); return; }
-        ImGui.ImageWithBg(new ImTextureRef { TexID = texId }, new Vector2(size, size), uv0, uv1, Vector4.Zero, EColor.ToVector4(tint));
+        ImGui.ImageWithBg(Tex(texId), new Vector2(size, size), uv0, uv1, Vector4.Zero, EColor.ToVector4(tint));
     }
 
     /// <summary>Same, for the game's own Icons.png, where <see cref="MapIconsIndex"/> picks the cell.</summary>
@@ -924,8 +926,14 @@ public static class Controls
         /// <summary>Texture id, or 0 when the sheet never loaded. The picker says "sheet not loaded" for 0.</summary>
         public IntPtr TexId;
 
-        /// <summary>How many cells the sheet has.</summary>
+        /// <summary>How many cells the sheet has, counting from <see cref="First"/>.</summary>
         public int Count;
+
+        /// <summary>
+        /// First valid cell index. 0 for a sheet you index from zero; 1 for the game sheet, whose
+        /// cell math is one-based and whose index 0 sits off the top of the texture.
+        /// </summary>
+        public int First;
 
         /// <summary>Maps a cell index to its UV corners.</summary>
         public Func<int, (Vector2 uv0, Vector2 uv1)> Uv;
@@ -945,11 +953,17 @@ public static class Controls
         {
             gfx.InitImage("Icons.png");   // lives in ExileCore2's own textures folder
             var names = Enum.GetNames(typeof(MapIconsIndex));
+            // the enum outruns the atlas - the sheet gains rows slower than the names do - and a uv
+            // past the bottom edge wraps to art from the top under a name that belongs to neither.
+            // walk back to the last index the texture actually covers. index 0 is None, no sprite.
+            int last = names.Length - 1;
+            while (last > 1 && SpriteHelper.GetUV((MapIconsIndex)last).Bottom > 1f) last--;
             return new IconSheet
             {
                 Name = name,
                 TexId = Resolve(gfx, "Icons.png"),
-                Count = names.Length,
+                First = 1,
+                Count = last,
                 Label = i => names[i],
                 Uv = i =>
                 {
@@ -1058,7 +1072,7 @@ public static class Controls
         using (new EColor.StyleColorScope((ImGuiCol.Button, 0u)))
             clicked = sheets[cur].TexId == IntPtr.Zero
                 ? ImGui.Button("?##pick", new Vector2(size, size))     // sheet never loaded - still openable
-                : ImGui.ImageButton("##pick", new ImTextureRef { TexID = sheets[cur].TexId }, new Vector2(size, size), u0, u1, Vector4.Zero, tintV);
+                : ImGui.ImageButton("##pick", Tex(sheets[cur].TexId), new Vector2(size, size), u0, u1, Vector4.Zero, tintV);
         if (clicked)
         {
             _pickerSheet[id] = cur;        // open on the sheet the value already lives in
@@ -1096,7 +1110,7 @@ public static class Controls
                     float px = Math.Clamp(drawSize, minSize, maxSize);
                     var (p0, p1) = CellUv(sheets[cur], index);   // the stored value, not the sheet being browsed
                     var at = org + new Vector2((box - px) * 0.5f, (box - px) * 0.5f);
-                    dl.AddImage(new ImTextureRef { TexID = sheets[cur].TexId }, at, at + new Vector2(px), p0, p1, EColor.U32(shown));
+                    dl.AddImage(Tex(sheets[cur].TexId), at, at + new Vector2(px), p0, p1, EColor.U32(shown));
                 }
                 ImGui.SameLine();
                 ImGui.BeginGroup();
@@ -1138,12 +1152,12 @@ public static class Controls
                 // transparent cell frames, same as the preview button: a grid of button plates buries the
                 // sprites you're trying to compare. hover/press still highlight.
                 using (new EColor.StyleColorScope((ImGuiCol.Button, 0u)))
-                for (int i = 0; i < sh.Count; i++)
+                for (int i = sh.First; i < sh.First + sh.Count; i++)
                 {
                     var name = sh.Label?.Invoke(i);
                     if (name != null && !Text.Matches(filter, name)) continue;
                     var (c0, c1) = CellUv(sh, i);
-                    if (ImGui.ImageButton("c" + i, new ImTextureRef { TexID = sh.TexId }, new Vector2(cell, cell), c0, c1, Vector4.Zero, tintV))
+                    if (ImGui.ImageButton("c" + i, Tex(sh.TexId), new Vector2(cell, cell), c0, c1, Vector4.Zero, tintV))
                     {
                         sheet = sh.Name;
                         index = i;
@@ -1179,10 +1193,10 @@ public static class Controls
         return 0;
     }
 
-    static (Vector2 uv0, Vector2 uv1) CellUv(IconSheet s, int index)
+    internal static (Vector2 uv0, Vector2 uv1) CellUv(IconSheet s, int index)
     {
         if (s.Uv == null || s.Count <= 0) return (Vector2.Zero, Vector2.One);
-        return s.Uv(Math.Clamp(index, 0, s.Count - 1));
+        return s.Uv(Math.Clamp(index, s.First, s.First + s.Count - 1));
     }
 
     // ---- tri-state filter cell ----
@@ -1229,8 +1243,7 @@ public static class Controls
 
         float padY = ImGui.GetStyle().FramePadding.Y;
         float rowH = ImGui.GetFrameHeight();     // unscaled, so a grid of these keeps normal row height
-
-        ImGui.PushFont(null, ImGui.GetStyle().FontSizeBase * glyphScale);
+        ImGui.PushFont(ImGui.GetFont(), ImGui.GetStyle().FontSizeBase * glyphScale);
         // the scaled glyph has to FIT the frame: imgui only centres text vertically while there's room,
         // and pins it to the top padding once it overflows (reads as a dropped, top-heavy glyph). so the
         // box grows to the scaled line height when it has to, and stays at row height when it doesn't.

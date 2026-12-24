@@ -35,8 +35,10 @@ public partial class ExileMapsCore
         cacheRefreshProgress = 0f;
 
         if (clearCache) {
-            lock (mapCacheLock)
+            lock (mapCacheLock) {
                 mapCache.Clear();
+                pendingRecruits.Clear();
+            }
             connectionCurves.Clear();
             lastCurveRecordCount = -1;
         }
@@ -162,6 +164,10 @@ public partial class ExileMapsCore
                 AddSpecialModifiers(node, newNode);
                 RefreshNodeAtlasMods(node, newNode);
 
+                if (!ResolveRecruit(el, newNode) && newNode.Id == RecruitAreaId)
+                    lock (mapCacheLock)
+                        pendingRecruits.Add(newNode);
+
             } catch (Exception e) {
                 LogError($"Error getting Content for map type {node.Address.ToString("X")}: " + e.Message);
             }
@@ -215,6 +221,8 @@ public partial class ExileMapsCore
         if (cachedNode.IsDone)
             return changed;
 
+        changed |= ResolveRecruit(el, cachedNode);
+
         if (!cachedNode.StaticResolved) {
             string fullId = el.Area.Id;
             if (!string.IsNullOrWhiteSpace(fullId)) {
@@ -238,6 +246,51 @@ public partial class ExileMapsCore
         }
 
         return changed;
+    }
+
+    private const string RecruitAreaId = "Conquerors_Endgame_Recruit";
+    private const long RecruitRetryMs = 1000;
+    private readonly List<Node> pendingRecruits = [];
+    private long nextRecruitRetryMs;
+
+    private void RetryRecruits()
+    {
+        if (refreshingCache)
+            return;
+        long now = Environment.TickCount64;
+        if (now < nextRecruitRetryMs)
+            return;
+        nextRecruitRetryMs = now + RecruitRetryMs;
+
+        bool resolved = false;
+        lock (mapCacheLock) {
+            for (int i = pendingRecruits.Count - 1; i >= 0; i--) {
+                var n = pendingRecruits[i];
+                var el = n.MapNode?.Element;
+                if (n.IsDone || el == null || ResolveRecruit(el, n)) {
+                    resolved |= n.Recruit != null;
+                    pendingRecruits.RemoveAt(i);
+                }
+            }
+        }
+        if (resolved)
+            mapCacheVersion++;
+    }
+
+    private bool ResolveRecruit(AtlasPanelNode el, Node cachedNode)
+    {
+        if (cachedNode.Recruit != null || cachedNode.Id != RecruitAreaId)
+            return false;
+        try {
+            var name = el.ConquerorsRecruit?.Name;
+            if (string.IsNullOrWhiteSpace(name))
+                return false;
+            cachedNode.Recruit = name;
+            return true;
+        } catch (Exception e) {
+            LogError($"Error reading recruit for {cachedNode.Coordinates}: " + e.Message);
+            return false;
+        }
     }
 
     private MapInfo ResolveMapType(string shortId, string fullId)

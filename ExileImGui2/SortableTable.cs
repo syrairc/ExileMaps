@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Numerics;
-using ImGuiNET;
+using Hexa.NET.ImGui;
 
 namespace ExileImGui2;
 
@@ -116,7 +116,8 @@ public static class SortableTable
         // the clipper would hide everything past the first screenful
         if (maxHeight > 0f)
         {
-            var clipper = ImGui.ImGuiListClipper();
+            ImGuiListClipperPtr clipper;
+            clipper = ImGui.ImGuiListClipper();
             clipper.Begin(visible.Count);
             while (clipper.Step())
                 for (int k = clipper.DisplayStart; k < clipper.DisplayEnd; k++)

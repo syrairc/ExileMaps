@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
-using ImGuiNET;
+using Hexa.NET.ImGui;
 using SColor = System.Drawing.Color;
 
 namespace ExileImGui2;
@@ -636,7 +636,8 @@ public static class Weight
             // needs uniform row heights, which a weight row has as long as an extra cell stays one line
             if (o.MaxHeight > 0f)
             {
-                var clipper = ImGui.ImGuiListClipper();
+                ImGuiListClipperPtr clipper;
+                clipper = ImGui.ImGuiListClipper();
                 clipper.Begin(visible.Count);
                 while (clipper.Step())
                     for (int k = clipper.DisplayStart; k < clipper.DisplayEnd; k++)
