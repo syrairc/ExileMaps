@@ -299,7 +299,7 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
 
         try {
             var snap = AtlasPanel?.Camera?.Snapshot;
-            frameWorldToScreen = snap == null ? null : snap.WorldToScreen;
+            frameWorldToScreen = snap == null ? null : pos => ProjectToScreen(snap, pos);
         } catch (Exception e) {
             frameWorldToScreen = null;
             DebugSwallow("Render: camera snapshot", e);
@@ -465,6 +465,17 @@ public partial class ExileMapsCore : BaseSettingsPlugin<ExileMapsSettings>
         DrawProgressPlan();
 
         DrawCacheProgressBar();
+    }
+
+    // Behind the camera (W <= 0) the perspective divide mirrors the point to the opposite side of the screen.
+    // The direction is still right before the divide, so push the point far off screen that way instead.
+    private static Vector2 ProjectToScreen(Camera.CameraSnapshot snap, Vector3 pos)
+    {
+        var clip = Vector4.Transform(pos, snap.Matrix);
+        if (clip.W > 1f)
+            return snap.WorldToScreen(pos);
+        var dir = new Vector2(clip.X * snap.HalfSize.X, -clip.Y * snap.HalfSize.Y);
+        return snap.HalfSize + dir / MathF.Max(dir.Length(), 1f) * 100000f;
     }
 
     private RectangleF WorldAlignedRect(AtlasNodeDescription desc, RectangleF rect)
